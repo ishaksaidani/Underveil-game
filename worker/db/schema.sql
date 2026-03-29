@@ -244,6 +244,7 @@ CREATE TABLE game_rounds (
 
   phase TEXT NOT NULL
     CHECK(phase IN (
+      'role_reveal',
       'discussion',
       'action',
       'voting',
