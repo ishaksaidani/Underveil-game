@@ -324,6 +324,19 @@ async function tryEarlyVoteResolve(env, roomId) {
   )
     .bind(now, roomId)
     .run();
+
+  // Update game_rounds timestamps (same as advancePhase)
+  await env.DB.prepare(
+    `UPDATE game_rounds SET phase = 'results', results_started_at = ? WHERE room_id = ? AND round_number = ?`
+  )
+    .bind(now, roomId, room.round)
+    .run();
+
+  await logPublicEvent(env, roomId, 'phase_change', {
+    from: 'voting',
+    to: 'results',
+    messageKey: 'phase.results',
+  });
 }
 
 async function resolveVotes(env, roomId) {
