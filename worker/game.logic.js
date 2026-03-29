@@ -147,16 +147,12 @@ function buildRoles(playerCount, theme = 'mafia') {
   };
 
   // Pick imposters
-  const shuffledImposters = shuffle(imposterPool);
   const imposters = [];
   // Always include Godfather
   imposters.push('mafia_001');
-  for (let i = 0; i < imposterCount - 1 && i < shuffledImposters.length; i++) {
-    if (shuffledImposters[i] !== 'mafia_001') {
-      imposters.push(shuffledImposters[i]);
-    } else if (i + 1 < shuffledImposters.length) {
-      imposters.push(shuffledImposters[i + 1]);
-    }
+  const shuffledOthers = shuffle(imposterPool.filter(r => r !== 'mafia_001'));
+  for (let i = 0; i < imposterCount - 1 && i < shuffledOthers.length; i++) {
+    imposters.push(shuffledOthers[i]);
   }
 
   // Pick civilians
@@ -320,6 +316,27 @@ async function tryEarlyVoteResolve(env, roomId) {
 
   // All voted — resolve immediately
   await resolveVotes(env, roomId);
+
+  // Advance phase to 'results' so phaseEngine doesn't call resolveVotes again
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    `UPDATE rooms SET phase = 'results', phase_started_at = ? WHERE id = ?`
+  )
+    .bind(now, roomId)
+    .run();
+
+  // Update game_rounds timestamps (same as advancePhase)
+  await env.DB.prepare(
+    `UPDATE game_rounds SET phase = 'results', results_started_at = ? WHERE room_id = ? AND round_number = ?`
+  )
+    .bind(now, roomId, room.round)
+    .run();
+
+  await logPublicEvent(env, roomId, 'phase_change', {
+    from: 'voting',
+    to: 'results',
+    messageKey: 'phase.results',
+  });
 }
 
 async function resolveVotes(env, roomId) {
@@ -327,7 +344,7 @@ async function resolveVotes(env, roomId) {
   if (!room) return;
 
   const { results: votes } = await env.DB.prepare(
-    `SELECT target_id FROM votes WHERE room_id = ? AND round_number = ?`
+    `SELECT voter_id, target_id FROM votes WHERE room_id = ? AND round_number = ?`
   )
     .bind(roomId, room.round)
     .all();

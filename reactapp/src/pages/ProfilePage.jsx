@@ -15,13 +15,13 @@ export default function ProfilePage() {
   }, [user]);
 
   const winRate = stats
-    ? stats.games_played > 0
-      ? Math.round((stats.wins / stats.games_played) * 100)
+    ? stats.gamesPlayed > 0
+      ? Math.round((stats.wins / stats.gamesPlayed) * 100)
       : 0
     : 0;
 
-  const level = stats ? Math.floor(stats.total_xp / 1000) + 1 : 1;
-  const xpProgress = stats ? (stats.total_xp % 1000) / 10 : 0;
+  const level = stats ? Math.floor(stats.totalXp / 1000) + 1 : 1;
+  const xpProgress = stats ? (stats.totalXp % 1000) / 10 : 0;
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-8">
@@ -29,10 +29,10 @@ export default function ProfilePage() {
       <div className="card mb-6">
         <div className="flex items-center gap-6">
           <div className="w-20 h-20 rounded-full bg-gradient-to-br from-primary-500 to-primary-700 flex items-center justify-center text-3xl font-bold">
-            {user?.full_name?.[0] || user?.username?.[0] || '?'}
+            {user?.fullName?.[0] || user?.username?.[0] || '?'}
           </div>
           <div>
-            <h1 className="text-2xl font-bold">{user?.full_name}</h1>
+            <h1 className="text-2xl font-bold">{user?.fullName}</h1>
             <p className="text-gray-400">@{user?.username}</p>
             <div className="flex items-center gap-3 mt-2">
               <span className="badge badge-town">
@@ -49,7 +49,7 @@ export default function ProfilePage() {
         {/* XP Progress Bar */}
         <div className="mt-4">
           <div className="flex justify-between text-xs text-gray-400 mb-1">
-            <span>{t('profile.totalXp')}: {stats?.total_xp || 0}</span>
+            <span>{t('profile.totalXp')}: {stats?.totalXp || 0}</span>
             <span>{t('profile.level')} {level + 1}</span>
           </div>
           <div className="w-full bg-dark-bg rounded-full h-2">
@@ -66,7 +66,7 @@ export default function ProfilePage() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <StatCard
           label={t('profile.gamesPlayed')}
-          value={stats?.games_played || 0}
+          value={stats?.gamesPlayed || 0}
           icon="fa-gamepad"
           color="text-primary-400"
         />
