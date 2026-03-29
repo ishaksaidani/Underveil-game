@@ -1,0 +1,287 @@
+[
+  {
+    "id": "mafia_001",
+    "name": { "en": "Godfather", "ar": "العرّاب", "fr": "Parrain" },
+    "description": {
+      "en": "You are the head of the Mafia family. You order kills each night and appear innocent to any investigation. Your word is law in the underworld.",
+      "ar": "أنت رئيس عائلة المافيا. تأمر بالقتل كل ليلة وتظهر بريئاً لأي تحقيق. كلمتك هي القانون في العالم السفلي.",
+      "fr": "Vous êtes le chef de la famille Mafia. Vous ordonnez des meurtres chaque nuit et apparaissez innocent lors des enquêtes."
+    },
+    "type": "active",
+    "faction": { "id": "imposter", "name": { "en": "Mafia", "ar": "المافيا", "fr": "Mafia" } },
+    "rarity": { "id": "legendary", "name": { "en": "Legendary", "ar": "أسطوري", "fr": "Légendaire" } },
+    "function": {
+      "trigger": "action",
+      "effect": { "en": "Order a hit on one player. Appears innocent to investigators.", "ar": "أمر بقتل لاعب. يظهر بريئاً للمحققين.", "fr": "Ordonnez un meurtre. Apparaît innocent aux enquêteurs." },
+      "cooldown": 1
+    },
+    "icon": "fa-user-tie",
+    "color": { "text": "#EF4444", "background": "#1C0A0A" }
+  },
+  {
+    "id": "mafia_002",
+    "name": { "en": "Mafioso", "ar": "المافيوزو", "fr": "Mafieux" },
+    "description": {
+      "en": "You are the Godfather's right hand. You carry out kills when ordered and can act independently if the Godfather falls.",
+      "ar": "أنت الذراع الأيمن للعراب. تنفذ أوامر القتل ويمكنك العمل بشكل مستقل إذا سقط العراب.",
+      "fr": "Vous êtes le bras droit du Parrain. Vous exécutez les meurtres sur ordre."
+    },
+    "type": "active",
+    "faction": { "id": "imposter", "name": { "en": "Mafia", "ar": "المافيا", "fr": "Mafia" } },
+    "rarity": { "id": "epic", "name": { "en": "Epic", "ar": "ملحمي", "fr": "Épique" } },
+    "function": {
+      "trigger": "action",
+      "effect": { "en": "Kill one player. Acts as backup killer for the Godfather.", "ar": "اقتل لاعباً. يعمل كقاتل احتياطي للعراب.", "fr": "Tuez un joueur. Remplacez le Parrain." },
+      "cooldown": 1
+    },
+    "icon": "fa-gun",
+    "color": { "text": "#DC2626", "background": "#1C0F0F" }
+  },
+  {
+    "id": "mafia_003",
+    "name": { "en": "Consigliere", "ar": "المستشار", "fr": "Conseiller" },
+    "description": {
+      "en": "You are the Mafia's advisor. Each night, you can investigate one player to learn their exact role.",
+      "ar": "أنت مستشار المافيا. كل ليلة، يمكنك التحقيق في لاعب لمعرفة دوره بالضبط.",
+      "fr": "Vous êtes le conseiller de la Mafia. Chaque nuit, vous pouvez enquêter pour connaître le rôle exact d'un joueur."
+    },
+    "type": "active",
+    "faction": { "id": "imposter", "name": { "en": "Mafia", "ar": "المافيا", "fr": "Mafia" } },
+    "rarity": { "id": "epic", "name": { "en": "Epic", "ar": "ملحمي", "fr": "Épique" } },
+    "function": {
+      "trigger": "action",
+      "effect": { "en": "Reveal the exact role of one target player.", "ar": "اكشف الدور الدقيق للاعب.", "fr": "Révélez le rôle exact d'un joueur cible." },
+      "cooldown": 1
+    },
+    "icon": "fa-user-secret",
+    "color": { "text": "#F97316", "background": "#1C1210" }
+  },
+  {
+    "id": "mafia_004",
+    "name": { "en": "Blackmailer", "ar": "المُبتز", "fr": "Maître-chanteur" },
+    "description": {
+      "en": "You hold dark secrets over the town. Each night, you can blackmail one player, preventing them from speaking or voting next round.",
+      "ar": "أنت تحمل أسراراً مظلمة. كل ليلة، يمكنك ابتزاز لاعب ومنعه من التحدث أو التصويت.",
+      "fr": "Chaque nuit, vous pouvez faire chanter un joueur, l'empêchant de parler ou voter."
+    },
+    "type": "active",
+    "faction": { "id": "imposter", "name": { "en": "Mafia", "ar": "المافيا", "fr": "Mafia" } },
+    "rarity": { "id": "rare", "name": { "en": "Rare", "ar": "نادر", "fr": "Rare" } },
+    "function": {
+      "trigger": "action",
+      "effect": { "en": "Silence one player — they cannot chat or vote next round.", "ar": "أسكت لاعباً — لا يمكنه الدردشة أو التصويت.", "fr": "Réduisez un joueur au silence." },
+      "cooldown": 2
+    },
+    "icon": "fa-comment-slash",
+    "color": { "text": "#A855F7", "background": "#1B1024" }
+  },
+  {
+    "id": "mafia_005",
+    "name": { "en": "Framer", "ar": "المُلفّق", "fr": "Manipulateur" },
+    "description": {
+      "en": "You plant false evidence. Each night, frame one player to appear as Mafia to investigators.",
+      "ar": "أنت تزرع أدلة مزيفة. كل ليلة، لفق تهمة للاعب ليظهر كمافيا.",
+      "fr": "Vous plantez de fausses preuves. Piégez un joueur pour qu'il apparaisse Mafia."
+    },
+    "type": "active",
+    "faction": { "id": "imposter", "name": { "en": "Mafia", "ar": "المافيا", "fr": "Mafia" } },
+    "rarity": { "id": "rare", "name": { "en": "Rare", "ar": "نادر", "fr": "Rare" } },
+    "function": {
+      "trigger": "action",
+      "effect": { "en": "Frame one player — they appear as Mafia to investigators.", "ar": "لفّق تهمة للاعب.", "fr": "Piégez un joueur." },
+      "cooldown": 2
+    },
+    "icon": "fa-mask",
+    "color": { "text": "#FACC15", "background": "#1C1917" }
+  },
+  {
+    "id": "mafia_006",
+    "name": { "en": "Sheriff", "ar": "الشريف", "fr": "Shérif" },
+    "description": {
+      "en": "You are the town's lead investigator. Each night, investigate one player to determine if they are Mafia or innocent.",
+      "ar": "أنت المحقق الرئيسي. كل ليلة، حقق في لاعب لمعرفة إذا كان مافيا أم بريء.",
+      "fr": "Vous êtes l'enquêteur principal. Chaque nuit, enquêtez sur un joueur."
+    },
+    "type": "active",
+    "faction": { "id": "civilian", "name": { "en": "Town", "ar": "المدينة", "fr": "Ville" } },
+    "rarity": { "id": "epic", "name": { "en": "Epic", "ar": "ملحمي", "fr": "Épique" } },
+    "function": {
+      "trigger": "action",
+      "effect": { "en": "Investigate one player — learn if they are Mafia or Innocent (Godfather appears innocent).", "ar": "حقق في لاعب — اعرف إذا كان مافيا أو بريء.", "fr": "Enquêtez sur un joueur." },
+      "cooldown": 1
+    },
+    "icon": "fa-magnifying-glass",
+    "color": { "text": "#3B82F6", "background": "#0F172A" }
+  },
+  {
+    "id": "mafia_007",
+    "name": { "en": "Doctor", "ar": "الطبيب", "fr": "Médecin" },
+    "description": {
+      "en": "You protect the innocent. Each night, choose one player to heal, preventing them from being killed.",
+      "ar": "أنت تحمي الأبرياء. كل ليلة، اختر لاعباً لعلاجه.",
+      "fr": "Chaque nuit, choisissez un joueur à soigner."
+    },
+    "type": "active",
+    "faction": { "id": "civilian", "name": { "en": "Town", "ar": "المدينة", "fr": "Ville" } },
+    "rarity": { "id": "epic", "name": { "en": "Epic", "ar": "ملحمي", "fr": "Épique" } },
+    "function": {
+      "trigger": "action",
+      "effect": { "en": "Protect one player from being killed tonight. Cannot self-heal two nights in a row.", "ar": "احمِ لاعباً من القتل الليلة.", "fr": "Protégez un joueur d'être tué cette nuit." },
+      "cooldown": 1
+    },
+    "icon": "fa-kit-medical",
+    "color": { "text": "#22C55E", "background": "#052E16" }
+  },
+  {
+    "id": "mafia_008",
+    "name": { "en": "Vigilante", "ar": "الحارس", "fr": "Justicier" },
+    "description": {
+      "en": "You take justice into your own hands. Kill one player at night, but if you kill a civilian, you die from guilt.",
+      "ar": "أنت تأخذ العدالة بيدك. اقتل لاعباً في الليل، لكن إذا قتلت مدنياً ستموت من الذنب.",
+      "fr": "Tuez un joueur la nuit. Si c'est un civil, vous mourrez de culpabilité."
+    },
+    "type": "active",
+    "faction": { "id": "civilian", "name": { "en": "Town", "ar": "المدينة", "fr": "Ville" } },
+    "rarity": { "id": "legendary", "name": { "en": "Legendary", "ar": "أسطوري", "fr": "Légendaire" } },
+    "function": {
+      "trigger": "action",
+      "effect": { "en": "Kill one player. If the target is a civilian, you die from guilt next round.", "ar": "اقتل لاعباً. إذا كان مدنياً ستموت من الذنب.", "fr": "Tuez un joueur. Si c'est un civil, vous mourrez de culpabilité." },
+      "cooldown": 2
+    },
+    "icon": "fa-crosshairs",
+    "color": { "text": "#F59E0B", "background": "#1C1710" }
+  },
+  {
+    "id": "mafia_009",
+    "name": { "en": "Escort", "ar": "المُعطّل", "fr": "Escorte" },
+    "description": {
+      "en": "You distract your target. Each night, role-block one player, preventing them from using their ability.",
+      "ar": "أنت تُشتت هدفك. كل ليلة، عطّل دور لاعب.",
+      "fr": "Chaque nuit, bloquez le rôle d'un joueur."
+    },
+    "type": "active",
+    "faction": { "id": "civilian", "name": { "en": "Town", "ar": "المدينة", "fr": "Ville" } },
+    "rarity": { "id": "rare", "name": { "en": "Rare", "ar": "نادر", "fr": "Rare" } },
+    "function": {
+      "trigger": "action",
+      "effect": { "en": "Block one player's ability for this round.", "ar": "عطّل قدرة لاعب هذه الجولة.", "fr": "Bloquez la capacité d'un joueur ce tour." },
+      "cooldown": 1
+    },
+    "icon": "fa-ban",
+    "color": { "text": "#EC4899", "background": "#1F1020" }
+  },
+  {
+    "id": "mafia_010",
+    "name": { "en": "Lookout", "ar": "المُراقب", "fr": "Guetteur" },
+    "description": {
+      "en": "You watch from the shadows. Each night, watch one player's house and see who visited them.",
+      "ar": "أنت تراقب من الظلال. كل ليلة، راقب منزل لاعب.",
+      "fr": "Chaque nuit, surveillez la maison d'un joueur."
+    },
+    "type": "active",
+    "faction": { "id": "civilian", "name": { "en": "Town", "ar": "المدينة", "fr": "Ville" } },
+    "rarity": { "id": "rare", "name": { "en": "Rare", "ar": "نادر", "fr": "Rare" } },
+    "function": {
+      "trigger": "action",
+      "effect": { "en": "Watch one player — see all players who targeted them this round.", "ar": "راقب لاعباً — شاهد من استهدفه.", "fr": "Surveillez un joueur." },
+      "cooldown": 1
+    },
+    "icon": "fa-eye",
+    "color": { "text": "#06B6D4", "background": "#0E1A22" }
+  },
+  {
+    "id": "mafia_011",
+    "name": { "en": "Mayor", "ar": "العمدة", "fr": "Maire" },
+    "description": {
+      "en": "You are the elected leader. Once per game, reveal yourself as Mayor and your vote counts as three.",
+      "ar": "أنت القائد المنتخب. مرة واحدة، اكشف عن نفسك كعمدة وصوتك يُحسب كثلاثة.",
+      "fr": "Révélez-vous comme Maire — votre vote compte comme 3."
+    },
+    "type": "triggered",
+    "faction": { "id": "civilian", "name": { "en": "Town", "ar": "المدينة", "fr": "Ville" } },
+    "rarity": { "id": "legendary", "name": { "en": "Legendary", "ar": "أسطوري", "fr": "Légendaire" } },
+    "function": {
+      "trigger": "voting",
+      "effect": { "en": "Reveal as Mayor — your vote counts as 3. Cannot be healed after.", "ar": "اكشف عن نفسك — صوتك يُحسب كـ3.", "fr": "Votre vote compte comme 3." },
+      "cooldown": 99
+    },
+    "icon": "fa-landmark",
+    "color": { "text": "#FBBF24", "background": "#1C1917" }
+  },
+  {
+    "id": "mafia_012",
+    "name": { "en": "Medium", "ar": "الوسيط", "fr": "Médium" },
+    "description": {
+      "en": "You can speak to the dead. During discussion, receive information from a recently deceased player.",
+      "ar": "يمكنك التحدث إلى الموتى. أثناء النقاش، استقبل معلومات من لاعب توفي مؤخراً.",
+      "fr": "Recevez des informations d'un joueur récemment décédé."
+    },
+    "type": "active",
+    "faction": { "id": "civilian", "name": { "en": "Town", "ar": "المدينة", "fr": "Ville" } },
+    "rarity": { "id": "rare", "name": { "en": "Rare", "ar": "نادر", "fr": "Rare" } },
+    "function": {
+      "trigger": "discussion",
+      "effect": { "en": "Contact the most recently killed player's spirit.", "ar": "تواصل مع روح آخر لاعب قُتل.", "fr": "Contactez l'esprit du dernier joueur tué." },
+      "cooldown": 2
+    },
+    "icon": "fa-ghost",
+    "color": { "text": "#A78BFA", "background": "#1E1B4B" }
+  },
+  {
+    "id": "mafia_013",
+    "name": { "en": "Veteran", "ar": "المحارب القديم", "fr": "Vétéran" },
+    "description": {
+      "en": "A paranoid war hero. Go on alert up to 3 times — kill anyone who visits you that night.",
+      "ar": "بطل حرب مصاب بالارتياب. تأهب حتى 3 مرات — اقتل أي زائر.",
+      "fr": "Mettez-vous en alerte (3 fois max) — tuez quiconque vous visite."
+    },
+    "type": "active",
+    "faction": { "id": "civilian", "name": { "en": "Town", "ar": "المدينة", "fr": "Ville" } },
+    "rarity": { "id": "epic", "name": { "en": "Epic", "ar": "ملحمي", "fr": "Épique" } },
+    "function": {
+      "trigger": "action",
+      "effect": { "en": "Go on alert — kill ALL players who visit you tonight. 3 uses total.", "ar": "تأهب — اقتل جميع الزوار. 3 استخدامات.", "fr": "Alerte — tuez TOUS les visiteurs. 3 utilisations." },
+      "cooldown": 99
+    },
+    "icon": "fa-shield-halved",
+    "color": { "text": "#84CC16", "background": "#1A2E05" }
+  },
+  {
+    "id": "mafia_014",
+    "name": { "en": "Spy", "ar": "الجاسوس", "fr": "Espion" },
+    "description": {
+      "en": "You infiltrated the Mafia. Each night, see who the Mafia targeted.",
+      "ar": "لقد اخترقت المافيا. كل ليلة، شاهد من استهدفته المافيا.",
+      "fr": "Chaque nuit, voyez qui la Mafia a ciblé."
+    },
+    "type": "passive",
+    "faction": { "id": "civilian", "name": { "en": "Town", "ar": "المدينة", "fr": "Ville" } },
+    "rarity": { "id": "rare", "name": { "en": "Rare", "ar": "نادر", "fr": "Rare" } },
+    "function": {
+      "trigger": "results",
+      "effect": { "en": "Automatically see who Mafia targeted each round.", "ar": "شاهد تلقائياً من استهدفته المافيا.", "fr": "Voyez automatiquement les cibles de la Mafia." },
+      "cooldown": 0
+    },
+    "icon": "fa-satellite-dish",
+    "color": { "text": "#22D3EE", "background": "#0B1220" }
+  },
+  {
+    "id": "mafia_015",
+    "name": { "en": "Serial Killer", "ar": "القاتل المتسلسل", "fr": "Tueur en Série" },
+    "description": {
+      "en": "A psychotic murderer working alone. Kill one player each night. Win by being the last one standing.",
+      "ar": "قاتل مختل يعمل بمفرده. اقتل لاعباً كل ليلة. افز بأن تكون الأخير.",
+      "fr": "Tuez un joueur chaque nuit. Gagnez en étant le dernier debout."
+    },
+    "type": "active",
+    "faction": { "id": "neutral", "name": { "en": "Neutral", "ar": "محايد", "fr": "Neutre" } },
+    "rarity": { "id": "legendary", "name": { "en": "Legendary", "ar": "أسطوري", "fr": "Légendaire" } },
+    "function": {
+      "trigger": "action",
+      "effect": { "en": "Kill one player independently. Win: be the last player alive.", "ar": "اقتل لاعباً. شرط الفوز: كن الأخير.", "fr": "Tuez un joueur. Gagnez: soyez le dernier vivant." },
+      "cooldown": 1
+    },
+    "icon": "fa-skull-crossbones",
+    "color": { "text": "#9333EA", "background": "#1B1024" }
+  }
+]
