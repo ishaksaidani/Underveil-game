@@ -1,0 +1,168 @@
+{
+  "app": {
+    "name": "أندرفيل",
+    "tagline": "خادع. استنتج. انجُ."
+  },
+  "nav": {
+    "home": "الرئيسية",
+    "profile": "الملف الشخصي",
+    "store": "المتجر",
+    "settings": "الإعدادات",
+    "howToPlay": "كيف تلعب",
+    "logout": "تسجيل الخروج"
+  },
+  "auth": {
+    "login": "تسجيل الدخول",
+    "register": "إنشاء حساب",
+    "email": "البريد الإلكتروني",
+    "password": "كلمة المرور",
+    "confirmPassword": "تأكيد كلمة المرور",
+    "username": "اسم المستخدم",
+    "fullName": "الاسم الكامل",
+    "forgotPassword": "نسيت كلمة المرور؟",
+    "noAccount": "ليس لديك حساب؟",
+    "hasAccount": "لديك حساب بالفعل؟",
+    "signUp": "سجّل",
+    "signIn": "ادخل",
+    "orContinueWith": "أو تابع مع",
+    "google": "تابع مع جوجل",
+    "verifyEmail": "تحقق من البريد",
+    "enterOtp": "أدخل رمز التحقق المُرسل إلى بريدك",
+    "verify": "تحقق",
+    "resendOtp": "إعادة إرسال الرمز"
+  },
+  "home": {
+    "welcome": "مرحباً بعودتك",
+    "createRoom": "إنشاء غرفة",
+    "joinRoom": "انضم لغرفة",
+    "publicRooms": "الغرف العامة",
+    "noRooms": "لا توجد غرف متاحة. أنشئ واحدة!",
+    "roomName": "اسم الغرفة",
+    "theme": "النمط",
+    "maxPlayers": "الحد الأقصى للاعبين",
+    "private": "غرفة خاصة",
+    "create": "إنشاء",
+    "players": "لاعبين",
+    "waiting": "في الانتظار",
+    "playing": "جارية",
+    "join": "انضم"
+  },
+  "game": {
+    "started": "بدأت اللعبة!",
+    "newRound": "الجولة {{round}}",
+    "playerLeft": "غادر لاعب اللعبة",
+    "winner": {
+      "imposters": "فازت المافيا!",
+      "civilians": "فازت المدينة!",
+      "neutral": "فاز المحايد!"
+    },
+    "youWin": "فوز!",
+    "youLose": "هزيمة!",
+    "yourRole": "دورك",
+    "alive": "حي",
+    "dead": "ميت",
+    "round": "الجولة",
+    "lobby": "الردهة",
+    "startGame": "ابدأ اللعبة",
+    "leaveRoom": "غادر الغرفة",
+    "waiting": "في انتظار اللاعبين...",
+    "minPlayers": "يلزم {{min}} لاعبين على الأقل",
+    "you": "أنت"
+  },
+  "phase": {
+    "waiting": "انتظار",
+    "role_reveal": "كشف الأدوار",
+    "discussion": "نقاش",
+    "action": "فعل الليل",
+    "voting": "تصويت",
+    "results": "النتائج",
+    "finished": "انتهت اللعبة"
+  },
+  "chat": {
+    "placeholder": "اكتب رسالة...",
+    "send": "إرسال",
+    "silenced": "أنت مُسكت",
+    "deadCannotChat": "لا يمكن للأموات الدردشة"
+  },
+  "voting": {
+    "title": "صوّت للإقصاء",
+    "skip": "تخطي التصويت",
+    "voted": "لقد صوّتت",
+    "eliminated": "تم إقصاء {{name}}",
+    "noElimination": "لم يتم إقصاء أحد",
+    "strikeElimination": "تم الإقصاء بسبب عدم التصويت",
+    "timeLeft": "الوقت المتبقي"
+  },
+  "night": {
+    "kill": "تم العثور على شخص ميتاً",
+    "save": "تم إنقاذ شخص بواسطة الطبيب",
+    "death": {
+      "murdered": "وُجد ميتاً",
+      "shot": "أُطلق عليه من قبل الحارس",
+      "retaliation": "قُتل انتقاماً",
+      "veteranKill": "قُتل بواسطة المحارب القديم",
+      "unknown": "مات بشكل غامض"
+    },
+    "guiltDeath": "مات من الذنب",
+    "veteranKill": "قُتل أثناء زيارة المحارب القديم"
+  },
+  "action": {
+    "selectTarget": "اختر هدفاً",
+    "useAbility": "استخدم القدرة",
+    "noAction": "لا يوجد فعل متاح",
+    "passive": "قدرتك سلبية",
+    "used": "تم استخدام القدرة"
+  },
+  "store": {
+    "title": "المتجر",
+    "buy": "شراء",
+    "equip": "تجهيز",
+    "owned": "مملوك",
+    "coins": "عملات",
+    "inventory": "المخزون",
+    "market": "السوق",
+    "noItems": "لا توجد عناصر"
+  },
+  "profile": {
+    "title": "الملف الشخصي",
+    "stats": "الإحصائيات",
+    "gamesPlayed": "الألعاب الملعوبة",
+    "wins": "الانتصارات",
+    "losses": "الهزائم",
+    "winRate": "نسبة الفوز",
+    "totalXp": "الخبرة الكلية",
+    "level": "المستوى",
+    "coins": "العملات"
+  },
+  "settings": {
+    "title": "الإعدادات",
+    "language": "اللغة",
+    "sound": "الصوت",
+    "volume": "مستوى الصوت",
+    "mute": "كتم",
+    "theme": "المظهر",
+    "account": "الحساب",
+    "deleteAccount": "حذف الحساب"
+  },
+  "howToPlay": {
+    "title": "كيف تلعب",
+    "overview": "أندرفيل هي لعبة خداع اجتماعي حيث يتم تعيين أدوار سرية للاعبين.",
+    "objective": "اعثر على المحتالين وأقصهم قبل أن يفوقوا عدد المدنيين.",
+    "phases": "مراحل اللعبة",
+    "roles": "الأدوار"
+  },
+  "common": {
+    "loading": "جاري التحميل...",
+    "error": "حدث خطأ",
+    "retry": "إعادة المحاولة",
+    "cancel": "إلغاء",
+    "save": "حفظ",
+    "close": "إغلاق",
+    "back": "رجوع",
+    "confirm": "تأكيد",
+    "action": {
+      "roleBlocked": "تم تعطيل دورك!",
+      "targetProtected": "هدفك كان محمياً!"
+    }
+  }
+}

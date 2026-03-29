@@ -1,0 +1,168 @@
+{
+  "app": {
+    "name": "Underveil",
+    "tagline": "Deceive. Deduce. Survive."
+  },
+  "nav": {
+    "home": "Home",
+    "profile": "Profile",
+    "store": "Store",
+    "settings": "Settings",
+    "howToPlay": "How to Play",
+    "logout": "Logout"
+  },
+  "auth": {
+    "login": "Login",
+    "register": "Register",
+    "email": "Email",
+    "password": "Password",
+    "confirmPassword": "Confirm Password",
+    "username": "Username",
+    "fullName": "Full Name",
+    "forgotPassword": "Forgot Password?",
+    "noAccount": "Don't have an account?",
+    "hasAccount": "Already have an account?",
+    "signUp": "Sign Up",
+    "signIn": "Sign In",
+    "orContinueWith": "Or continue with",
+    "google": "Continue with Google",
+    "verifyEmail": "Verify Email",
+    "enterOtp": "Enter the OTP sent to your email",
+    "verify": "Verify",
+    "resendOtp": "Resend OTP"
+  },
+  "home": {
+    "welcome": "Welcome back",
+    "createRoom": "Create Room",
+    "joinRoom": "Join Room",
+    "publicRooms": "Public Rooms",
+    "noRooms": "No rooms available. Create one!",
+    "roomName": "Room Name",
+    "theme": "Theme",
+    "maxPlayers": "Max Players",
+    "private": "Private Room",
+    "create": "Create",
+    "players": "players",
+    "waiting": "Waiting",
+    "playing": "In Progress",
+    "join": "Join"
+  },
+  "game": {
+    "started": "Game Started!",
+    "newRound": "Round {{round}}",
+    "playerLeft": "A player has left the game",
+    "winner": {
+      "imposters": "The Mafia wins!",
+      "civilians": "The Town wins!",
+      "neutral": "The Neutral wins!"
+    },
+    "youWin": "Victory!",
+    "youLose": "Defeat!",
+    "yourRole": "Your Role",
+    "alive": "Alive",
+    "dead": "Dead",
+    "round": "Round",
+    "lobby": "Lobby",
+    "startGame": "Start Game",
+    "leaveRoom": "Leave Room",
+    "waiting": "Waiting for players...",
+    "minPlayers": "Need at least {{min}} players",
+    "you": "You"
+  },
+  "phase": {
+    "waiting": "Waiting",
+    "role_reveal": "Role Reveal",
+    "discussion": "Discussion",
+    "action": "Night Action",
+    "voting": "Voting",
+    "results": "Results",
+    "finished": "Game Over"
+  },
+  "chat": {
+    "placeholder": "Type a message...",
+    "send": "Send",
+    "silenced": "You are silenced",
+    "deadCannotChat": "Dead players cannot chat"
+  },
+  "voting": {
+    "title": "Vote to Eliminate",
+    "skip": "Skip Vote",
+    "voted": "You voted",
+    "eliminated": "{{name}} has been eliminated",
+    "noElimination": "No one was eliminated",
+    "strikeElimination": "Eliminated for not voting",
+    "timeLeft": "Time remaining"
+  },
+  "night": {
+    "kill": "Someone was found dead",
+    "save": "Someone was saved by the Doctor",
+    "death": {
+      "murdered": "was found dead",
+      "shot": "was shot by a vigilante",
+      "retaliation": "was killed in retaliation",
+      "veteranKill": "was killed by a Veteran",
+      "unknown": "died mysteriously"
+    },
+    "guiltDeath": "died from guilt",
+    "veteranKill": "was killed visiting a Veteran"
+  },
+  "action": {
+    "selectTarget": "Select a target",
+    "useAbility": "Use Ability",
+    "noAction": "No action available",
+    "passive": "Your ability is passive",
+    "used": "Ability already used"
+  },
+  "store": {
+    "title": "Store",
+    "buy": "Buy",
+    "equip": "Equip",
+    "owned": "Owned",
+    "coins": "Coins",
+    "inventory": "Inventory",
+    "market": "Marketplace",
+    "noItems": "No items available"
+  },
+  "profile": {
+    "title": "Profile",
+    "stats": "Statistics",
+    "gamesPlayed": "Games Played",
+    "wins": "Wins",
+    "losses": "Losses",
+    "winRate": "Win Rate",
+    "totalXp": "Total XP",
+    "level": "Level",
+    "coins": "Coins"
+  },
+  "settings": {
+    "title": "Settings",
+    "language": "Language",
+    "sound": "Sound",
+    "volume": "Volume",
+    "mute": "Mute",
+    "theme": "Theme",
+    "account": "Account",
+    "deleteAccount": "Delete Account"
+  },
+  "howToPlay": {
+    "title": "How to Play",
+    "overview": "Underveil is a social deduction game where players are secretly assigned roles.",
+    "objective": "Find and eliminate the imposters before they outnumber the civilians.",
+    "phases": "Game Phases",
+    "roles": "Roles"
+  },
+  "common": {
+    "loading": "Loading...",
+    "error": "An error occurred",
+    "retry": "Retry",
+    "cancel": "Cancel",
+    "save": "Save",
+    "close": "Close",
+    "back": "Back",
+    "confirm": "Confirm",
+    "action": {
+      "roleBlocked": "You were role-blocked!",
+      "targetProtected": "Your target was protected!"
+    }
+  }
+}

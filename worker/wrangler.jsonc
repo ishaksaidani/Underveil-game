@@ -1,0 +1,37 @@
+{
+  "name": "underveil-game",
+  "main": "index.js",
+  "compatibility_date": "2024-01-01",
+
+  // D1 Database
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "underveil-db",
+      "database_id": "YOUR_D1_DATABASE_ID"
+    }
+  ],
+
+  // KV Namespace (for rate limiting)
+  "kv_namespaces": [
+    {
+      "binding": "KV",
+      "id": "YOUR_KV_NAMESPACE_ID"
+    }
+  ],
+
+  // Serve React SPA from dist/
+  "site": {
+    "bucket": "../reactapp/dist"
+  },
+
+  // Cron trigger for phase engine
+  "triggers": {
+    "crons": ["* * * * *"]
+  },
+
+  // Dev vars (override in .dev.vars)
+  "vars": {
+    "DEV_MODE": "true"
+  }
+}

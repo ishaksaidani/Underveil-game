@@ -1,0 +1,168 @@
+{
+  "app": {
+    "name": "Underveil",
+    "tagline": "Trompez. Déduisez. Survivez."
+  },
+  "nav": {
+    "home": "Accueil",
+    "profile": "Profil",
+    "store": "Boutique",
+    "settings": "Paramètres",
+    "howToPlay": "Comment jouer",
+    "logout": "Déconnexion"
+  },
+  "auth": {
+    "login": "Connexion",
+    "register": "Inscription",
+    "email": "Email",
+    "password": "Mot de passe",
+    "confirmPassword": "Confirmer le mot de passe",
+    "username": "Nom d'utilisateur",
+    "fullName": "Nom complet",
+    "forgotPassword": "Mot de passe oublié ?",
+    "noAccount": "Pas de compte ?",
+    "hasAccount": "Déjà un compte ?",
+    "signUp": "S'inscrire",
+    "signIn": "Se connecter",
+    "orContinueWith": "Ou continuer avec",
+    "google": "Continuer avec Google",
+    "verifyEmail": "Vérifier l'email",
+    "enterOtp": "Entrez le code envoyé à votre email",
+    "verify": "Vérifier",
+    "resendOtp": "Renvoyer le code"
+  },
+  "home": {
+    "welcome": "Bon retour",
+    "createRoom": "Créer une salle",
+    "joinRoom": "Rejoindre une salle",
+    "publicRooms": "Salles publiques",
+    "noRooms": "Aucune salle disponible. Créez-en une !",
+    "roomName": "Nom de la salle",
+    "theme": "Thème",
+    "maxPlayers": "Max joueurs",
+    "private": "Salle privée",
+    "create": "Créer",
+    "players": "joueurs",
+    "waiting": "En attente",
+    "playing": "En cours",
+    "join": "Rejoindre"
+  },
+  "game": {
+    "started": "Partie lancée !",
+    "newRound": "Manche {{round}}",
+    "playerLeft": "Un joueur a quitté la partie",
+    "winner": {
+      "imposters": "La Mafia gagne !",
+      "civilians": "La Ville gagne !",
+      "neutral": "Le Neutre gagne !"
+    },
+    "youWin": "Victoire !",
+    "youLose": "Défaite !",
+    "yourRole": "Votre rôle",
+    "alive": "En vie",
+    "dead": "Mort",
+    "round": "Manche",
+    "lobby": "Lobby",
+    "startGame": "Lancer la partie",
+    "leaveRoom": "Quitter la salle",
+    "waiting": "En attente de joueurs...",
+    "minPlayers": "Il faut au moins {{min}} joueurs",
+    "you": "Vous"
+  },
+  "phase": {
+    "waiting": "Attente",
+    "role_reveal": "Révélation des rôles",
+    "discussion": "Discussion",
+    "action": "Action nocturne",
+    "voting": "Vote",
+    "results": "Résultats",
+    "finished": "Fin de partie"
+  },
+  "chat": {
+    "placeholder": "Tapez un message...",
+    "send": "Envoyer",
+    "silenced": "Vous êtes réduit au silence",
+    "deadCannotChat": "Les morts ne peuvent pas parler"
+  },
+  "voting": {
+    "title": "Votez pour éliminer",
+    "skip": "Passer le vote",
+    "voted": "Vous avez voté",
+    "eliminated": "{{name}} a été éliminé",
+    "noElimination": "Personne n'a été éliminé",
+    "strikeElimination": "Éliminé pour non-vote",
+    "timeLeft": "Temps restant"
+  },
+  "night": {
+    "kill": "Quelqu'un a été trouvé mort",
+    "save": "Quelqu'un a été sauvé par le Médecin",
+    "death": {
+      "murdered": "a été trouvé mort",
+      "shot": "a été abattu par un justicier",
+      "retaliation": "a été tué en représailles",
+      "veteranKill": "a été tué par un Vétéran",
+      "unknown": "est mort mystérieusement"
+    },
+    "guiltDeath": "est mort de culpabilité",
+    "veteranKill": "a été tué en visitant un Vétéran"
+  },
+  "action": {
+    "selectTarget": "Choisir une cible",
+    "useAbility": "Utiliser capacité",
+    "noAction": "Aucune action disponible",
+    "passive": "Votre capacité est passive",
+    "used": "Capacité déjà utilisée"
+  },
+  "store": {
+    "title": "Boutique",
+    "buy": "Acheter",
+    "equip": "Équiper",
+    "owned": "Possédé",
+    "coins": "Pièces",
+    "inventory": "Inventaire",
+    "market": "Marché",
+    "noItems": "Aucun article"
+  },
+  "profile": {
+    "title": "Profil",
+    "stats": "Statistiques",
+    "gamesPlayed": "Parties jouées",
+    "wins": "Victoires",
+    "losses": "Défaites",
+    "winRate": "Taux de victoire",
+    "totalXp": "XP total",
+    "level": "Niveau",
+    "coins": "Pièces"
+  },
+  "settings": {
+    "title": "Paramètres",
+    "language": "Langue",
+    "sound": "Son",
+    "volume": "Volume",
+    "mute": "Muet",
+    "theme": "Thème",
+    "account": "Compte",
+    "deleteAccount": "Supprimer le compte"
+  },
+  "howToPlay": {
+    "title": "Comment jouer",
+    "overview": "Underveil est un jeu de déduction sociale où les joueurs reçoivent des rôles secrets.",
+    "objective": "Trouvez et éliminez les imposteurs avant qu'ils ne surpassent les civils.",
+    "phases": "Phases du jeu",
+    "roles": "Rôles"
+  },
+  "common": {
+    "loading": "Chargement...",
+    "error": "Une erreur est survenue",
+    "retry": "Réessayer",
+    "cancel": "Annuler",
+    "save": "Sauvegarder",
+    "close": "Fermer",
+    "back": "Retour",
+    "confirm": "Confirmer",
+    "action": {
+      "roleBlocked": "Votre rôle a été bloqué !",
+      "targetProtected": "Votre cible était protégée !"
+    }
+  }
+}
