@@ -1,0 +1,476 @@
+
+* Cloudflare Workers (stateless)
+* D1 as authoritative state
+* `rooms` = single source of truth
+* `room_players` = role + is_alive
+* `room_chat` = unified stream (chat + logs via `message_type`)
+* `votes` = 1 per player per round
+* `round_actions` = 1 kill per round
+* Phases: discussion → action → voting → results
+* Transitions ONLY inside `phaseEngine()`, triggered by `getGameState()`
+* Win logic backend-only via `finishGame()`
+
+No schema changes. No new tables.
+
+---
+
+# 🎮 COMPLETE GAME LOGIC MAP
+
+---
+
+# 1️⃣ ENTRY FLOW (Pre-Game)
+
+## Step 1 — User Opens Game Page
+
+Frontend:
+
+* Polls `/rooms`
+* Displays:
+
+  * Public rooms
+  * Player count
+  * Status: `waiting` or `in_progress`
+  * Round number
+
+User can:
+
+* Create public room
+* Create private room
+* Join existing room (if not full & not finished)
+
+---
+
+## Step 2 — Room Creation
+
+Backend:
+
+* Insert row in `rooms`
+
+  * `status = 'waiting'`
+  * `phase = null`
+  * `round = 0`
+  * `leader_id = creator_id`
+  * `finished = false`
+
+* Insert creator into `room_players`
+
+  * `role = null`
+  * `is_alive = true`
+
+Leader = first player.
+
+---
+
+## Step 3 — Joining Room
+
+When a user joins:
+
+Insert into `room_players`:
+
+* `role = null`
+* `is_alive = true`
+
+Constraints:
+
+* Cannot join if:
+
+  * `rooms.finished = true`
+  * `rooms.status = in_progress`
+  * Room is full (if you enforce limit)
+
+---
+
+# 2️⃣ GAME START LOGIC
+
+## Step 4 — Leader Starts Game
+
+Condition:
+
+* Minimum players reached (recommend: 4+)
+
+When leader clicks Start:
+
+Backend:
+
+* Validate:
+
+  * Caller is leader
+  * Room status = waiting
+  * Enough players
+
+Then:
+
+### 1. Assign Roles
+
+Use `buildRolePool(playerCount)`.
+
+For each player:
+
+* Assign role
+* Update `room_players.role`
+
+All players:
+
+* `is_alive = true`
+
+---
+
+### 2. Initialize Game State
+
+Update `rooms`:
+
+```
+status = 'in_progress'
+phase = 'discussion'
+phase_started_at = now
+round = 1
+```
+
+No client-side role logic.
+
+Roles are hidden from others.
+
+---
+
+# 3️⃣ GAME LOOP (Round System)
+
+Game loop per round:
+
+```
+discussion → action → voting → results
+```
+
+Transitions happen ONLY inside:
+
+```
+phaseEngine()
+```
+
+Triggered by:
+
+```
+getGameState()
+```
+
+Workers are stateless.
+DB is authoritative.
+
+---
+
+# 4️⃣ PHASE 1 — DISCUSSION (60s)
+
+Duration: 60 seconds
+
+Players:
+
+* All alive players can chat
+* No kills
+* No votes
+
+Chat system:
+
+* `room_chat`
+
+  * `message_type = 'chat'`
+  * or `message_type = 'log'`
+
+Logs example:
+
+* "Round 1 started"
+* "Discussion phase"
+
+After 60s:
+→ `phaseEngine()` moves to `action`
+
+---
+
+# 5️⃣ PHASE 2 — ACTION (20s)
+
+Duration: 20 seconds
+
+Only special roles act.
+
+Example:
+
+* Imposter → kill 1 alive player
+
+Constraints:
+
+* One kill per round
+* Stored in `round_actions`
+
+  * `room_id`
+  * `round`
+  * `actor_id`
+  * `target_id`
+
+Validation:
+
+* Actor must be alive
+* Target must be alive
+* Only 1 action allowed per round
+
+No DB mutation to `is_alive` yet.
+
+After 20s:
+→ Move to `voting`
+
+---
+
+# 6️⃣ PHASE 3 — VOTING (30s)
+
+Duration: 30 seconds
+
+All alive players can vote:
+
+* 1 vote per player
+* Stored in `votes`
+
+  * `room_id`
+  * `round`
+  * `voter_id`
+  * `target_id`
+
+Validation:
+
+* Voter must be alive
+* Cannot vote twice
+* Cannot vote dead player
+
+No elimination yet.
+
+After 30s:
+→ Move to `results`
+
+---
+
+# 7️⃣ PHASE 4 — RESULTS (10s)
+
+This is the resolution phase.
+
+Now backend computes:
+
+---
+
+## Step A — Apply Kill (from action phase)
+
+If a kill exists:
+
+* Update target:
+
+  ```
+  room_players.is_alive = false
+  ```
+* Insert log:
+
+  * "Player X was killed during the night"
+
+---
+
+## Step B — Apply Vote Result
+
+Count votes:
+
+If tie:
+
+* No one eliminated
+* Insert log
+
+If majority:
+
+* Eliminate voted player:
+
+  ```
+  is_alive = false
+  ```
+* Insert log:
+
+  * "Player X was voted out"
+
+---
+
+# 8️⃣ WIN CONDITION CHECK (CRITICAL)
+
+After applying deaths:
+
+Count:
+
+```
+alive_imposters
+alive_crewmates
+```
+
+Rules:
+
+### Imposters Win If:
+
+```
+alive_imposters >= alive_crewmates
+```
+
+### Crewmates Win If:
+
+```
+alive_imposters == 0
+```
+
+If win condition met:
+
+Call:
+
+```
+finishGame(room_id, winner)
+```
+
+Which sets:
+
+```
+rooms.finished = true
+rooms.status = 'finished'
+rooms.phase = 'ended'
+```
+
+Insert final log:
+
+* "Crewmates Win"
+  or
+* "Imposters Win"
+
+Game loop stops.
+
+---
+
+# 9️⃣ NEXT ROUND
+
+If no win:
+
+Increment:
+
+```
+rooms.round += 1
+rooms.phase = 'discussion'
+phase_started_at = now
+```
+
+Clear:
+
+* votes (current round only)
+* round_actions (current round only)
+
+Continue loop.
+
+---
+
+# 🔟 FRONTEND RESPONSIBILITY
+
+Frontend is passive.
+
+It:
+
+* Polls every 4 seconds
+* Calls `getGameState()`
+* Renders based on:
+
+  * phase
+  * round
+  * is_alive
+  * role (only for current user)
+
+No client logic for:
+
+* Win detection
+* Death application
+* Phase transition
+
+Everything is backend.
+
+---
+
+# 🧠 EDGE CASES (Handled Backend)
+
+### Player disconnects
+
+* Still in game
+* If dead → no effect
+* If alive → can still be voted
+
+### Leader disconnects
+
+* Game continues
+* Leader only matters pre-start
+
+### Player tries action twice
+
+→ Rejected (round_actions constraint)
+
+### Player tries vote twice
+
+→ Rejected (votes constraint)
+
+---
+
+# 🧱 AUTHORITATIVE STATE MODEL
+
+rooms:
+
+* status
+* phase
+* phase_started_at
+* round
+* finished
+
+room_players:
+
+* role
+* is_alive
+
+votes:
+
+* per round
+
+round_actions:
+
+* per round
+
+room_chat:
+
+* unified chat + logs
+
+No memory.
+No in-worker state.
+Everything derived from DB.
+
+---
+
+# 🏁 FULL GAME FLOW SUMMARY
+
+```
+Enter Game
+→ Create/Join Room
+→ Leader Starts
+→ Roles Assigned
+→ Round 1
+
+Loop:
+  Discussion (60)
+  → Action (20)
+  → Voting (30)
+  → Results (10)
+  → Check Win
+    → If win → finishGame()
+    → Else → Round++
+```
+
+---
+
+If you confirm this logic is correct, next step is:
+
+We define:
+
+* Exact responsibilities of `phaseEngine()`
+* Exact responsibilities of `getGameState()`
+* Then we begin rewriting files one by one, completely, production-ready.
+
+
+
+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

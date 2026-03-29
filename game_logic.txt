@@ -1,0 +1,4480 @@
+// my database structure
+PRAGMA foreign_keys = OFF;
+
+DROP TABLE IF EXISTS multiplayer_results;
+DROP TABLE IF EXISTS multiplayer_sessions;
+DROP TABLE IF EXISTS round_actions;
+DROP TABLE IF EXISTS game_rounds;
+DROP TABLE IF EXISTS votes;
+DROP TABLE IF EXISTS room_chat;
+DROP TABLE IF EXISTS room_players;
+DROP TABLE IF EXISTS rooms;
+DROP TABLE IF EXISTS user_stats;
+DROP TABLE IF EXISTS users;
+
+PRAGMA foreign_keys = ON;
+
+-- =========================
+-- USERS
+-- =========================
+
+CREATE TABLE users (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  email TEXT NOT NULL UNIQUE,
+  password_hash TEXT,
+  full_name TEXT,
+  username TEXT NOT NULL UNIQUE,
+  avatar TEXT,
+  age INTEGER,
+  country TEXT,
+  provider TEXT NOT NULL DEFAULT 'local' CHECK(provider IN ('local','google')),
+  is_verified INTEGER DEFAULT 0,
+  verification_token TEXT,
+  verification_expiry INTEGER,
+  reset_token TEXT UNIQUE,
+  reset_token_expiry INTEGER,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_users_email ON users(email);
+
+
+
+-- =========================
+-- USER STATS
+-- =========================
+
+CREATE TABLE user_stats (
+  user_id INTEGER PRIMARY KEY,
+  total_score INTEGER DEFAULT 0,
+  coins INTEGER DEFAULT 0,
+  games_played INTEGER DEFAULT 0,
+  wins INTEGER DEFAULT 0,
+  losses INTEGER DEFAULT 0,
+  total_xp INTEGER DEFAULT 0,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+
+
+-- =========================
+-- ROOMS
+-- =========================
+
+CREATE TABLE rooms (
+  id TEXT PRIMARY KEY,
+  leader_id INTEGER NOT NULL,
+  name TEXT NOT NULL DEFAULT 'Untitled Room',
+  theme TEXT NOT NULL DEFAULT 'Mafia',
+
+  status TEXT DEFAULT 'waiting'
+    CHECK(status IN ('waiting','playing','finished')),
+
+  round INTEGER DEFAULT 0,
+
+  meta TEXT DEFAULT '{}',
+
+  phase TEXT DEFAULT 'waiting'
+    CHECK(phase IN (
+      'waiting',
+      'role_reveal',
+      'discussion',
+      'action',
+      'voting',
+      'results',
+      'finished'
+    )),
+
+  phase_started_at DATETIME,
+
+  winner_team TEXT
+    CHECK(winner_team IN ('imposters','civilians')),
+
+  max_players INTEGER DEFAULT 20,
+  is_private INTEGER DEFAULT 0,
+
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+
+  FOREIGN KEY (leader_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_rooms_status ON rooms(status);
+CREATE INDEX idx_rooms_phase ON rooms(phase);
+
+
+
+-- =========================
+-- ROOM PLAYERS
+-- =========================
+
+CREATE TABLE room_players (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  room_id TEXT NOT NULL,
+  user_id INTEGER NOT NULL,
+
+  role TEXT NOT NULL,
+  is_alive INTEGER DEFAULT 1,
+
+  last_read_message_id INTEGER DEFAULT 0,
+
+  joined_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+
+  UNIQUE(room_id, user_id),
+
+  FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_room_players_room ON room_players(room_id);
+CREATE INDEX idx_room_players_alive ON room_players(room_id, is_alive);
+
+
+
+
+CREATE TABLE room_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    room_id TEXT NOT NULL,
+    user_id TEXT,
+    event_type TEXT NOT NULL,
+    event_data TEXT,
+    phase TEXT,
+    round_number INTEGER,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+
+-- =========================
+-- ROOM CHAT
+-- =========================
+
+CREATE TABLE room_chat (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  room_id TEXT NOT NULL,
+  user_id INTEGER NOT NULL,
+  message TEXT NOT NULL,
+  message_type TEXT DEFAULT 'chat',
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+
+  FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_room_chat_room ON room_chat(room_id);
+
+
+
+-- =========================
+-- VOTES
+-- =========================
+
+CREATE TABLE votes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  room_id TEXT NOT NULL,
+  voter_id INTEGER NOT NULL,
+  target_id INTEGER NOT NULL,
+  round_number INTEGER NOT NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+
+  UNIQUE(room_id, voter_id, round_number),
+
+  FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE,
+  FOREIGN KEY (voter_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (target_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_votes_room_round ON votes(room_id, round_number);
+
+
+
+-- =========================
+-- ROUND ACTIONS (KILLS)
+-- =========================
+
+CREATE TABLE round_actions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  room_id TEXT NOT NULL,
+  round_number INTEGER NOT NULL,
+  imposter_id INTEGER NOT NULL,
+  target_id INTEGER NOT NULL,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+
+  UNIQUE(room_id, round_number),
+
+  FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE,
+  FOREIGN KEY (imposter_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (target_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_round_actions_room_round
+  ON round_actions(room_id, round_number);
+
+
+
+-- =========================
+-- GAME ROUNDS
+-- =========================
+
+CREATE TABLE game_rounds (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  room_id TEXT NOT NULL,
+  round_number INTEGER NOT NULL,
+
+  phase TEXT NOT NULL
+    CHECK(phase IN (
+      'discussion',
+      'action',
+      'voting',
+      'results'
+    )),
+
+  discussion_started_at DATETIME,
+  action_started_at DATETIME,
+  voting_started_at DATETIME,
+  results_started_at DATETIME,
+
+  killed_user_id INTEGER,
+  eliminated_user_id INTEGER,
+
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  ended_at DATETIME,
+
+  UNIQUE(room_id, round_number),
+
+  FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE,
+  FOREIGN KEY (killed_user_id) REFERENCES users(id) ON DELETE SET NULL,
+  FOREIGN KEY (eliminated_user_id) REFERENCES users(id) ON DELETE SET NULL
+);
+
+CREATE INDEX idx_game_rounds_room ON game_rounds(room_id);
+
+
+
+-- =========================
+-- MULTIPLAYER SESSIONS
+-- =========================
+
+CREATE TABLE multiplayer_sessions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  room_id TEXT NOT NULL,
+  winner_team TEXT
+    CHECK(winner_team IN ('imposters','civilians')),
+  ended_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+
+  FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE
+);
+
+
+
+-- =========================
+-- MULTIPLAYER RESULTS
+-- =========================
+
+CREATE TABLE multiplayer_results (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  role TEXT NOT NULL,
+  did_win INTEGER NOT NULL,
+  coins_earned INTEGER DEFAULT 0,
+  xp_earned INTEGER DEFAULT 0,
+
+  FOREIGN KEY (session_id) REFERENCES multiplayer_sessions(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_multiplayer_results_session
+  ON multiplayer_results(session_id);
+
+
+
+
+
+
+-- =========================
+-- STORE ITEMS (FUTURE FEATURE)
+-- =========================
+
+-- store items
+CREATE TABLE store_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  item_code TEXT NOT NULL UNIQUE,
+  category TEXT NOT NULL,
+  name_en TEXT NOT NULL,
+  name_ar TEXT,
+  name_fr TEXT,
+  description_en TEXT,
+  description_ar TEXT,
+  description_fr TEXT,
+  price_coins INTEGER NOT NULL DEFAULT 0,
+  rarity TEXT DEFAULT 'common',
+  icon_url TEXT,
+  preview_url TEXT,
+  color_value TEXT,
+  is_tradeable INTEGER DEFAULT 1,
+  is_active INTEGER DEFAULT 1,
+  stock INTEGER,
+  sold_count INTEGER DEFAULT 0,
+  max_per_user INTEGER DEFAULT 1,
+  season TEXT
+);
+
+-- user inventory
+CREATE TABLE user_inventory (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  item_id INTEGER NOT NULL,
+  equipped INTEGER DEFAULT 0,
+  obtained_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  obtained_via TEXT,
+  FOREIGN KEY(user_id) REFERENCES users(id),
+  FOREIGN KEY(item_id) REFERENCES store_items(id)
+);
+
+
+-- store transactions
+CREATE TABLE store_transactions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  item_id INTEGER NOT NULL,
+  transaction_type TEXT NOT NULL, -- buy, market_sell, market_buy, market_cancel
+  coins_amount INTEGER DEFAULT 0,
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY(user_id) REFERENCES users(id),
+  FOREIGN KEY(item_id) REFERENCES store_items(id)
+);
+
+-- user cosmetics
+CREATE TABLE user_cosmetics (
+  user_id INTEGER PRIMARY KEY,
+  equipped_badge INTEGER,
+  equipped_frame INTEGER,
+  equipped_background INTEGER,
+  equipped_title INTEGER,
+  equipped_name_color INTEGER,
+  equipped_avatar_decoration INTEGER,
+  equipped_effect INTEGER,
+  updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY(user_id) REFERENCES users(id)
+);
+
+-- market listings
+CREATE TABLE market_listings (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  seller_id INTEGER NOT NULL,
+  buyer_id INTEGER,
+  item_id INTEGER NOT NULL,
+  price_coins INTEGER NOT NULL,
+  status TEXT DEFAULT 'active', -- active, sold, cancelled
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  sold_at DATETIME,
+  FOREIGN KEY(seller_id) REFERENCES users(id),
+  FOREIGN KEY(buyer_id) REFERENCES users(id),
+  FOREIGN KEY(item_id) REFERENCES store_items(id)
+);
+
+
+
+// worker/index.js
+import { register, login, me, refresh, logout, googleAuth, getPublicProfile, updateProfile, verifyOtp } from './auth.js';
+import { handleImposter } from './game.routes.js';
+import { adminPage, adminQuery } from './db_admin.js';
+
+import { getPublicRoles } from './game.logic.js';
+
+// Add to your imports
+import { handleAdmin } from './admin.routes.js';
+// Add to imports
+import { handleStore } from './store.routes.js';
+
+
+function CORS(origin) {
+	return {
+		'Access-Control-Allow-Origin': origin,
+		'Access-Control-Allow-Credentials': 'true',
+		'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+		'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
+	};
+}
+
+export default {
+	async fetch(req, env) {
+		const url = new URL(req.url);
+
+		const origin = req.headers.get('Origin') || '';
+
+		if (req.method === 'OPTIONS') {
+			return new Response(null, { headers: CORS(origin) });
+		}
+
+		let response;
+
+		// ADMIN ROUTES
+	// 	if (url.pathname.startsWith('/api/admin')) {
+	// 		return await handleAdmin(req, env);
+	// 	}
+
+	// 	// In index.js, add this route
+	// 	if (url.pathname === '/api/admin/seed' && req.method === 'POST') {
+	// 		// Simple protection — requires a header matching ADMIN_SECRET
+	// 		const authHeader = req.headers.get('X-Seed-Key');
+	// 		if (authHeader !== env.ADMIN_SECRET) {
+	// 			return new Response('Forbidden', { status: 403 });
+	// 		}
+
+	// 		const adminsToSeed = [
+	// 			{ email: env.ADMIN_1_EMAIL, password: env.ADMIN_1_PASSWORD, role: 'super_admin' },
+	// 			{ email: env.ADMIN_2_EMAIL, password: env.ADMIN_2_PASSWORD, role: 'admin' },
+	// 			{ email: env.ADMIN_3_EMAIL, password: env.ADMIN_3_PASSWORD, role: 'moderator' },
+	// 		];
+
+	// 		const results = [];
+
+	// 		for (const admin of adminsToSeed) {
+	// 			// Skip if already exists
+	// 			const existing = await env.DB.prepare(`SELECT id FROM admins WHERE email = ?`).bind(admin.email.toLowerCase()).first();
+
+	// 			if (existing) {
+	// 				results.push({ email: admin.email, status: 'already exists' });
+	// 				continue;
+	// 			}
+
+	// 			// Hash the password
+	// 			const salt = crypto.getRandomValues(new Uint8Array(16));
+	// 			const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(admin.password), { name: 'PBKDF2' }, false, [
+	// 				'deriveBits',
+	// 			]);
+	// 			const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 150000, hash: 'SHA-256' }, key, 256);
+	// 			const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+	// 			const hash = `150000.${hex(salt)}.${hex(bits)}`;
+
+	// 			await env.DB.prepare(
+	// 				`INSERT INTO admins (email, password_hash, role, is_active, created_at)
+    //    VALUES (?, ?, ?, 1, datetime('now'))`,
+	// 			)
+	// 				.bind(admin.email.toLowerCase(), hash, admin.role)
+	// 				.run();
+
+	// 			results.push({ email: admin.email, status: 'created', role: admin.role });
+	// 		}
+
+	// 		return new Response(JSON.stringify({ success: true, results }, null, 2), {
+	// 			headers: { 'Content-Type': 'application/json' },
+	// 		});
+	// 	}
+
+		// REGISTER
+		if (req.method === 'POST' && url.pathname === '/register') {
+			return register(req, env);
+		}
+		// VERIFY OTP
+		if (url.pathname === '/verify-otp' && req.method === 'POST') {
+			return verifyOtp(req, env);
+		}
+		// LOGIN
+		else if (req.method === 'POST' && url.pathname === '/login') response = await login(req, env);
+		
+		// PROFILE
+		else if (req.method === 'GET' && url.pathname === '/me') response = await me(req, env);
+		
+		// PUBLIC PROFILE
+		else if (req.method === 'GET' && url.pathname.match(/^\/users\/([^/]+)$/)) response = await getPublicProfile(req, env);
+		
+		// UPDATE PROFILE
+		else if (req.method === 'POST' && url.pathname === '/users/update') response = await updateProfile(req, env);
+
+		//STORE
+		else if (url.pathname.startsWith('/api/store')) {
+		response = await handleStore(req, env);
+		}
+
+		
+		// GOOGLE AUTH
+		else if (req.method === 'POST' && url.pathname === '/refresh') response = await refresh(req, env);
+		else if (req.method === 'POST' && url.pathname === '/logout') response = await logout();
+		else if (req.method === 'POST' && url.pathname === '/auth/google') response = await googleAuth(req, env);
+		else if (req.method === 'GET' && url.pathname === '/api/public-roles') {
+			response = Response.json({ roles: getPublicRoles() });
+		}
+
+		// GAME
+		else if (url.pathname.startsWith('/api/rooms') || url.pathname.startsWith('/api/dev')) response = await handleImposter(req, env);
+		
+		
+		// ADMIN
+		else if (req.method === 'GET' && url.pathname === '/admin') {
+			response = await adminPage(req, env)
+			console.log(response);
+			
+		}
+		else if (req.method === 'POST' && url.pathname === '/admin/query') response = await adminQuery(req, env);
+
+
+		else response = Response.json({ error: 'Not found' }, { status: 404 });
+
+		const headers = new Headers(response.headers);
+		Object.entries(CORS(origin)).forEach(([k, v]) => headers.set(k, v));
+
+		return new Response(response.body, {
+			status: response.status,
+			headers,
+		});
+	},
+};
+
+
+
+
+
+// worker/game.routes.js
+import {
+	getChat,
+	postChat,
+	vote,
+	getGameState,
+	listPublicRooms,
+	createRoom,
+	joinRoom,
+	leaveRoom,
+	startGame,
+	getGameLogs,
+} from './game.logic.js';
+import { handlePlayerAction } from './game.logic.js';
+
+export function CORS() {
+	return {
+		'Access-Control-Allow-Origin': '*',
+		'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+		'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
+	};
+}
+
+export function json(data, status = 200) {
+	return new Response(JSON.stringify(data), {
+		status,
+		headers: { ...CORS(), 'Content-Type': 'application/json' },
+	});
+}
+
+export function unauthorized() {
+	return json({ error: 'Unauthorized' }, 401);
+}
+
+export async function requireAuth(request, env) {
+	const auth = request.headers.get('Authorization');
+	if (!auth?.startsWith('Bearer ')) return null;
+
+	try {
+		const token = auth.slice(7);
+		const { jwtVerify } = await import('jose');
+		const { payload } = await jwtVerify(token, new TextEncoder().encode(env.JWT_SECRET));
+		return payload.userId;
+	} catch {
+		return null;
+	}
+}
+
+export async function handleDevControls(request, env) {
+	// 🔒 Block in production
+	if (env.DEV_MODE !== 'true') {
+		return json({ error: 'Dev controls disabled in production' }, 403);
+	}
+
+	const url = new URL(request.url);
+	const method = request.method;
+
+	try {
+		// =====================================================
+		// POST /api/dev/rooms/:roomId/skip-phase
+		// Instantly skip to the next phase
+		// =====================================================
+		if (method === 'POST' && url.pathname.match(/^\/api\/dev\/rooms\/([^/]+)\/skip-phase$/)) {
+			const roomId = url.pathname.split('/')[4];
+
+			const room = await env.DB.prepare(`SELECT phase, status FROM rooms WHERE id = ?`).bind(roomId).first();
+			if (!room) return json({ error: 'Room not found' }, 404);
+
+			const phaseOrder = ['role_reveal', 'discussion', 'action', 'voting', 'results'];
+			const currentIndex = phaseOrder.indexOf(room.phase);
+			const nextPhase = phaseOrder[currentIndex + 1] || 'discussion';
+
+			// Set phase_started_at far in the past so phaseEngine triggers immediately
+			const pastTime = new Date(Date.now() - 999999 * 1000).toISOString();
+
+			await env.DB.prepare(`UPDATE rooms SET phase = ?, phase_started_at = ? WHERE id = ?`).bind(nextPhase, pastTime, roomId).run();
+
+			return json({ success: true, skippedTo: nextPhase });
+		}
+
+		// =====================================================
+		// POST /api/dev/rooms/:roomId/set-phase
+		// Body: { phase: 'discussion' | 'action' | 'voting' | 'results' | 'role_reveal' }
+		// Jump to any specific phase directly
+		// =====================================================
+		if (method === 'POST' && url.pathname.match(/^\/api\/dev\/rooms\/([^/]+)\/set-phase$/)) {
+			const roomId = url.pathname.split('/')[4];
+			const body = await request.json();
+			const { phase } = body;
+
+			const validPhases = ['role_reveal', 'discussion', 'action', 'voting', 'results'];
+			if (!validPhases.includes(phase)) {
+				return json({ error: `Invalid phase. Must be one of: ${validPhases.join(', ')}` }, 400);
+			}
+
+			const now = new Date().toISOString();
+
+			await env.DB.prepare(`UPDATE rooms SET phase = ?, phase_started_at = ? WHERE id = ?`).bind(phase, now, roomId).run();
+
+			return json({ success: true, phase });
+		}
+
+		// =====================================================
+		// POST /api/dev/rooms/:roomId/freeze
+		// Freeze the current phase timer (sets started_at to now)
+		// Body: { extraSeconds: 300 } — optional, adds N seconds to timer
+		// =====================================================
+		if (method === 'POST' && url.pathname.match(/^\/api\/dev\/rooms\/([^/]+)\/freeze$/)) {
+			const roomId = url.pathname.split('/')[4];
+			const body = await request.json().catch(() => ({}));
+
+			// Push phase_started_at into the future to freeze/extend timer
+			const extraSeconds = body.extraSeconds || 0;
+			const futureTime = new Date(Date.now() + extraSeconds * 1000).toISOString();
+
+			await env.DB.prepare(`UPDATE rooms SET phase_started_at = ? WHERE id = ?`).bind(futureTime, roomId).run();
+
+			return json({ success: true, frozenFor: `${extraSeconds}s extra added` });
+		}
+
+		// =====================================================
+		// POST /api/dev/rooms/:roomId/reset
+		// Full reset: back to waiting lobby, clears all game state
+		// =====================================================
+		if (method === 'POST' && url.pathname.match(/^\/api\/dev\/rooms\/([^/]+)\/reset$/)) {
+			const roomId = url.pathname.split('/')[4];
+
+			await env.DB.prepare(
+				`UPDATE rooms SET status = 'waiting', phase = NULL, round = 1, phase_started_at = NULL, winner_team = NULL, pending_winner = NULL, meta = NULL WHERE id = ?`,
+			)
+				.bind(roomId)
+				.run();
+
+			await env.DB.prepare(`UPDATE room_players SET role = 'pending', is_alive = 1 WHERE room_id = ?`).bind(roomId).run();
+			await env.DB.prepare(`DELETE FROM votes WHERE room_id = ?`).bind(roomId).run();
+			await env.DB.prepare(`DELETE FROM room_logs WHERE room_id = ?`).bind(roomId).run();
+			await env.DB.prepare(`DELETE FROM round_actions WHERE room_id = ?`).bind(roomId).run();
+			await env.DB.prepare(`DELETE FROM game_rounds WHERE room_id = ?`).bind(roomId).run();
+
+			return json({ success: true, message: 'Room fully reset to lobby' });
+		}
+
+		// =====================================================
+		// GET /api/dev/rooms/:roomId/status
+		// Show current room debug info
+		// =====================================================
+		if (method === 'GET' && url.pathname.match(/^\/api\/dev\/rooms\/([^/]+)\/status$/)) {
+			const roomId = url.pathname.split('/')[4];
+
+			const room = await env.DB.prepare(
+				`SELECT id, status, phase, round, phase_started_at, winner_team, pending_winner FROM rooms WHERE id = ?`,
+			)
+				.bind(roomId)
+				.first();
+
+			if (!room) return json({ error: 'Room not found' }, 404);
+
+			const { results: players } = await env.DB.prepare(`SELECT user_id, role, is_alive FROM room_players WHERE room_id = ?`)
+				.bind(roomId)
+				.all();
+
+			const now = Math.floor(Date.now() / 1000);
+			const started = room.phase_started_at ? Math.floor(new Date(room.phase_started_at).getTime() / 1000) : now;
+
+			return json({
+				room,
+				players,
+				elapsedSeconds: now - started,
+				devMode: env.DEV_MODE === 'true',
+			});
+		}
+
+		// =====================================================
+		// GET /api/dev/timings
+		// Show current active timings (dev vs prod)
+		// =====================================================
+		if (method === 'GET' && url.pathname === '/api/dev/timings') {
+			const dev = env.DEV_MODE === 'true';
+			return json({
+				mode: dev ? 'development' : 'production',
+				timings: {
+					ROLE_REVEAL_TIME: dev ? 3 : 5,
+					DISCUSSION_TIME: dev ? 8 : 60,
+					ACTION_TIME: dev ? 5 : 20,
+					VOTING_TIME: dev ? 8 : 30,
+					RESULT_TIME: dev ? 3 : 10,
+				},
+			});
+		}
+
+		return json({ error: 'Dev route not found' }, 404);
+	} catch (err) {
+		console.error('DEV CONTROL ERROR:', err);
+		return json({ error: 'Dev control error', detail: err.message }, 500);
+	}
+}
+
+export async function handleImposter(request, env) {
+	const url = new URL(request.url);
+	const method = request.method;
+
+	try {
+		// 🛠️ DEV ROUTES — must be before auth check
+		if (url.pathname.startsWith('/api/dev/')) {
+			return await handleDevControls(request, env);
+		}
+
+		if (method === 'GET' && url.pathname === '/api/rooms') {
+			const result = await listPublicRooms(env);
+			return json(result.rooms);
+		}
+
+		const userId = await requireAuth(request, env);
+		if (!userId) return unauthorized();
+
+		if (method === 'POST' && url.pathname === '/api/rooms/create') {
+			const body = await request.json();
+			const result = await createRoom(env, userId, body.name, body.isPrivate || false, body.theme || 'chrono', body.maxPlayers || 8);
+			if (result.error) return json({ error: result.error }, result.status);
+			return json({ roomId: result.roomId });
+		}
+
+		if (method === 'POST' && url.pathname.match(/^\/api\/rooms\/([^/]+)\/join$/)) {
+			const roomId = url.pathname.split('/')[3];
+			await joinRoom(env, roomId, userId);
+			return json({ success: true });
+		}
+
+		if (method === 'POST' && url.pathname.match(/^\/api\/rooms\/([^/]+)\/leave$/)) {
+			const roomId = url.pathname.split('/')[3];
+			await leaveRoom(env, roomId, userId);
+			return json({ success: true });
+		}
+
+		if (method === 'POST' && url.pathname.match(/^\/api\/rooms\/([^/]+)\/start$/)) {
+			const roomId = url.pathname.split('/')[3];
+			const result = await startGame(env, roomId, userId);
+			if (result.error) return json({ error: result.error }, result.status);
+			return json({ success: true });
+		}
+
+		if (method === 'POST' && url.pathname.match(/^\/api\/rooms\/([^/]+)\/vote$/)) {
+			const roomId = url.pathname.split('/')[3];
+			const body = await request.json();
+			const result = await vote(env, roomId, userId, body.targetId);
+			if (result.error) return json({ error: result.error }, result.status);
+			return json({ success: true });
+		}
+
+		/* ================= SINGLE ABILITY ROUTE ================= */
+		if (method === 'POST' && url.pathname.match(/^\/api\/rooms\/([^/]+)\/action$/)) {
+			const roomId = url.pathname.split('/')[3];
+			const body = await request.json();
+
+			const result = await handlePlayerAction(env, roomId, userId, body);
+			console.log('ACTION RESULT:', JSON.stringify(result)); // 👈 add this
+
+			if (result?.error) return json({ error: result.error }, 400);
+			return json(result);
+		}
+
+		if (method === 'GET' && url.pathname.match(/^\/api\/rooms\/([^/]+)\/state$/)) {
+			const roomId = url.pathname.split('/')[3];
+
+			// ✅ Get language from header
+			const lang = url.searchParams.get('lang') || 'en';
+			
+			const result = await getGameState(env, roomId, userId, lang);
+			if (result.error) return json({ error: result.error }, result.status);
+			return json(result);
+		}
+
+		if (method === 'POST' && url.pathname.match(/^\/api\/rooms\/([^/]+)\/chat$/)) {
+			const roomId = url.pathname.split('/')[3];
+			const body = await request.json();
+			const result = await postChat(env, roomId, userId, body.message);
+			if (result.error) return json({ error: result.error }, result.status);
+			return json({ success: true });
+		}
+
+		if (method === 'GET' && url.pathname.match(/^\/api\/rooms\/([^/]+)\/chat$/)) {
+			const roomId = url.pathname.split('/')[3];
+			const markRead = url.searchParams.get('markRead') === '1';
+			const data = await getChat(env, roomId, userId, markRead);
+			return json(data);
+		}
+
+		// Logs route for debugging - not used by frontend yet
+		if (method === 'GET' && url.pathname.match(/^\/api\/rooms\/([^/]+)\/logs$/)) {
+			const roomId = url.pathname.split('/')[3];
+			const logs = await getGameLogs(env, roomId);
+			return json(logs);
+		}
+
+		return json({ error: 'Not found' }, 404);
+	} catch (err) {
+		console.error('IMPOSTER ERROR:', err);
+		return json({ error: 'Server error' }, 500);
+	}
+}
+
+
+
+// worker/game.logic.js
+
+// keep role logic functions under a distinct name
+import * as mafiaLogic from './roles/mafia.logic.js';
+import * as chronoLogic from './roles/chrono.logic.js';
+
+let rolesData = null;
+
+async function loadRolesForTheme(theme) {
+	switch (theme) {
+		case 'chrono':
+			rolesData = (await import('./roles/chrono.json')).default;
+			break;
+		case 'mafia':
+			rolesData = (await import('./roles/mafia.json')).default; // ✅ Fixed
+			break;
+		default:
+			rolesData = (await import('./roles/chrono.json')).default;
+	}
+	return rolesData;
+}
+
+async function getRoleActionMap(theme) {
+	switch (theme) {
+		case 'mafia':
+			return mafiaLogic.roleActionMap;
+		case 'chrono':
+		default:
+			return {
+				chrono_001: chronoLogic.useAnachronist,
+				chrono_002: chronoLogic.useTemporalSpy,
+				chrono_003: chronoLogic.usePhaseShifter,
+				chrono_004: chronoLogic.useParadoxWeaver,
+				chrono_005: chronoLogic.useTimelineAuditor,
+				chrono_006: chronoLogic.useQuantumEcho,
+				chrono_007: chronoLogic.useChronoMedic,
+				chrono_008: chronoLogic.useFutureSeer,
+				chrono_009: chronoLogic.useParadoxAssassin,
+				chrono_010: chronoLogic.useTimeLockWarden,
+				chrono_011: chronoLogic.useRetroHunter,
+				chrono_012: chronoLogic.useLoopArchitect,
+				chrono_013: chronoLogic.useCausalityBreaker,
+				chrono_014: chronoLogic.useChronoDiplomat,
+				chrono_015: chronoLogic.useEternalObserver,
+			};
+	}
+}
+
+export function getTimings(env) {
+	const dev = env?.DEV_MODE === 'true';
+	return {
+		ROLE_REVEAL_TIME: dev ? 20 : 5,
+		DISCUSSION_TIME: dev ? 30 : 60,
+		ACTION_TIME: dev ? 60 : 20,
+		VOTING_TIME: dev ? 60 : 30,
+		RESULT_TIME: dev ? 15 : 10,
+	};
+}
+
+// POST /room/:id/dev/phase  { phase: 'voting' }
+export async function devSkipPhase(env, roomId, phase) {
+	if (env.DEV_MODE !== 'true') return { error: 'Not allowed' };
+	await env.DB.prepare(`UPDATE rooms SET phase = ?, phase_started_at = CURRENT_TIMESTAMP WHERE id = ?`).bind(phase, roomId).run();
+	return { success: true };
+}
+
+export async function devResetRoom(env, roomId) {
+	if (env.DEV_MODE !== 'true') return { error: 'Not allowed' };
+	await env.DB.prepare(`UPDATE rooms SET status='waiting', phase=null, round=1 WHERE id=?`).bind(roomId).run();
+	await env.DB.prepare(`UPDATE room_players SET role='pending', is_alive=1 WHERE room_id=?`).bind(roomId).run();
+	await env.DB.prepare(`DELETE FROM votes WHERE room_id=?`).bind(roomId).run();
+	await env.DB.prepare(`DELETE FROM room_logs WHERE room_id=?`).bind(roomId).run();
+	return { success: true };
+}
+
+
+const mafiaRoleConfig = {
+  // === MAFIA (need target) ===
+  mafia_001: { requiresTarget: true },  // Godfather - kill
+  mafia_002: { requiresTarget: true },  // Mafioso - kill
+  mafia_003: { requiresTarget: true },  // Consigliere - investigate role
+  mafia_004: { requiresTarget: true },  // Blackmailer - silence
+  mafia_005: { requiresTarget: true },  // Framer - frame
+
+  // === TOWN (need target) ===
+  mafia_006: { requiresTarget: true },  // Sheriff - investigate
+  mafia_007: { requiresTarget: true },  // Doctor - protect
+  mafia_008: { requiresTarget: true },  // Vigilante - kill
+  mafia_009: { requiresTarget: true },  // Escort - roleblock
+  mafia_010: { requiresTarget: true },  // Lookout - watch
+
+  // === TOWN (NO target) ===
+  mafia_011: { requiresTarget: false }, // Mayor - reveal self (voting phase)
+  mafia_012: { requiresTarget: false }, // Medium - contact dead (discussion phase)
+  mafia_013: { requiresTarget: false }, // Veteran - alert self (action phase)
+  mafia_014: { requiresTarget: false, isPassive: true }, // Spy - passive, no action
+
+  // === NEUTRAL (need target) ===
+  mafia_015: { requiresTarget: true },  // Serial Killer - kill
+};
+
+export async function getPublicRoles(theme = 'chrono', lang = 'en') {
+	const roles = await loadRolesForTheme(theme);
+
+	return roles.map((role) => ({
+		id: role.id,
+		name: role.name?.[lang] || role.name?.en || role.id,
+		faction: {
+			id: role.faction?.id,
+			name: role.faction?.name?.[lang] || role.faction?.name?.en,
+		},
+		description: role.description?.[lang] || role.description?.en || '',
+		icon: role.icon,
+		rarity: {
+			id: role.rarity?.id,
+			name: role.rarity?.name?.[lang] || role.rarity?.name?.en,
+		},
+		type: role.type,
+		trigger: role.function?.trigger || null,
+		effect: role.function?.effect?.[lang] || role.function?.effect?.en || '',
+		cooldown: role.function?.cooldown || null,
+		color: role.color,
+	}));
+}
+
+export async function handlePlayerAction(env, roomId, userId, body) {
+  const room = await env.DB.prepare(`SELECT * FROM rooms WHERE id = ?`)
+    .bind(roomId)
+    .first();
+
+  const theme = room.theme || 'chrono';
+  const roleLogic = await getRoleActionMap(theme);
+
+  const player = await env.DB.prepare(
+    `SELECT * FROM room_players WHERE room_id = ? AND user_id = ?`
+  )
+    .bind(roomId, userId)
+    .first();
+
+  if (!player || !player.is_alive) {
+    return { error: 'You cannot use abilities' };
+  }
+
+  const ability = roleLogic[player.role];
+  if (!ability) {
+    return { error: 'Role has no ability' };
+  }
+
+  // ✅ Check if role requires target
+  const config = mafiaRoleConfig[player.role] || { requiresTarget: false };
+  
+  if (config.requiresTarget && !body?.targetId) {
+    return { error: 'Target required for this ability' };
+  }
+
+  if (config.isPassive) {
+    return { error: 'This is a passive ability' };
+  }
+
+  return await ability(env, roomId, userId, body?.targetId, body?.extra);
+}
+
+function getRoleDataById(roleId, lang = 'en') {
+	if (!roleId || roleId === 'pending') return null;
+
+	const roleList = Array.isArray(rolesData) ? rolesData : Object.values(rolesData).filter((r) => typeof r === 'object' && r?.id);
+
+	const role = roleList.find((r) => r.id === roleId);
+	if (!role) return null;
+
+	// ✅ Return fully localized role data
+	return {
+		role: {
+			id: role.id,
+			name: role.name?.[lang] || role.name?.en || roleId,
+			description: role.description?.[lang] || role.description?.en || '',
+			type: role.type,
+			icon: role.icon,
+			color: role.color,
+			faction: {
+				id: role.faction?.id || null,
+				name: role.faction?.name?.[lang] || role.faction?.name?.en || null,
+			},
+			rarity: {
+				id: role.rarity?.id || null,
+				name: role.rarity?.name?.[lang] || role.rarity?.name?.en || null,
+			},
+			function: {
+				trigger: role.function?.trigger || null,
+				effect: role.function?.effect?.[lang] || role.function?.effect?.en || '',
+				cooldown: role.function?.cooldown || null,
+			},
+		},
+	};
+}
+
+function shuffle(arr) {
+	for (let i = arr.length - 1; i > 0; i--) {
+		const j = Math.floor(Math.random() * (i + 1));
+		[arr[i], arr[j]] = [arr[j], arr[i]];
+	}
+	return arr;
+}
+
+async function logEvent(env, roomId, eventType, eventData = {}, userId = null) {
+	const room = await env.DB.prepare(`SELECT phase, round FROM rooms WHERE id = ?`).bind(roomId).first();
+
+	await env.DB.prepare(
+		`INSERT INTO room_logs (room_id, user_id, event_type, event_data, phase, round_number)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+	)
+		.bind(
+			roomId,
+			userId,
+			eventType,
+			JSON.stringify(eventData), // Store as JSON
+			room?.phase || null,
+			room?.round || null,
+		)
+		.run();
+}
+
+export function buildRoles(count) {
+	const imposterCount = Math.max(1, Math.floor(count / 5));
+	const roles = [];
+
+	for (let i = 0; i < imposterCount; i++) roles.push('imposter');
+	while (roles.length < count) roles.push('civilian');
+
+	return shuffle(roles);
+}
+
+function checkWin(players) {
+	let imposterCount = 0;
+	let civilianCount = 0;
+	let neutralCount = 0;
+
+	for (const p of players) {
+		if (!p.is_alive) continue;
+
+		const roleList = Array.isArray(rolesData) ? rolesData : Object.values(rolesData);
+		const roleMeta = roleList.find((r) => r.id === p.role);
+		if (!roleMeta) continue;
+
+		const factionId = roleMeta.faction?.id || roleMeta.faction;
+
+		if (factionId === 'imposter') imposterCount++;
+		if (factionId === 'civilian') civilianCount++;
+		if (factionId === 'neutral') neutralCount++;
+	}
+
+	// ✅ Neutral wins if they're the only faction left
+	if (neutralCount > 0 && imposterCount === 0 && civilianCount === 0) {
+		return 'neutral';
+	}
+
+	// Civilians win if no imposters (and no threatening neutrals)
+	if (imposterCount === 0 && neutralCount === 0) return 'civilians';
+
+	// Imposters win if >= civilians (and no neutrals blocking)
+	if (imposterCount >= civilianCount && neutralCount === 0) return 'imposters';
+
+	// ✅ Special: If only 2 players left and one is neutral SK
+	if (imposterCount + civilianCount + neutralCount <= 2 && neutralCount > 0) {
+		// Neutral wins if it's SK vs 1 other
+		if (neutralCount === 1 && imposterCount + civilianCount === 1) {
+			return 'neutral';
+		}
+	}
+
+	return null;
+}
+
+async function startNextRound(env, roomId) {
+	const room = await env.DB.prepare(`SELECT * FROM rooms WHERE id = ?`).bind(roomId).first();
+
+	if (!room || room.status !== 'playing') return;
+
+	await env.DB.prepare(`UPDATE rooms SET pending_winner = NULL WHERE id = ?`).bind(roomId).run();
+
+	const { results: players } = await env.DB.prepare(
+		`SELECT role, is_alive
+		 FROM room_players
+		 WHERE room_id = ?`,
+	)
+		.bind(roomId)
+		.all();
+
+	const winner = checkWin(players);
+
+	if (winner) {
+		await finishGame(env, roomId, winner);
+		return;
+	}
+
+	const nextRound = room.round + 1;
+	const now = new Date().toISOString();
+
+	await env.DB.prepare(
+		`UPDATE rooms
+		 SET round = ?,
+		     phase = 'discussion',
+		     phase_started_at = ?
+		 WHERE id = ?`,
+	)
+		.bind(nextRound, now, roomId)
+		.run();
+
+	await env.DB.prepare(`DELETE FROM votes WHERE room_id = ?`).bind(roomId).run();
+
+	await env.DB.prepare(
+		`INSERT INTO game_rounds (room_id, round_number, phase)
+		 VALUES (?, ?, 'discussion')`,
+	)
+		.bind(roomId, nextRound)
+		.run();
+
+	await logEvent(env, roomId, 'round', {
+		roundNumber: nextRound,
+	});
+}
+
+async function eliminatePlayer(env, roomId, userId) {
+	// Get user name before eliminating
+	const user = await env.DB.prepare(`SELECT full_name FROM users WHERE id = ?`).bind(userId).first();
+
+	const userName = user?.full_name?.split(/\s+/)[0] || `Player ${userId}`;
+
+	await env.DB.prepare(
+		`UPDATE room_players
+		 SET is_alive = 0
+		 WHERE room_id = ? AND user_id = ?`,
+	)
+		.bind(roomId, userId)
+		.run();
+
+	await logEvent(
+		env,
+		roomId,
+		'kill',
+		{
+			userId: userId, // ✅ Fixed
+			userName: userName,
+		},
+		userId, // ✅ Fixed
+	);
+}
+
+// This function attempts to resolve the voting phase early
+// It can end voting BEFORE the timer expires if:
+// 1) A strict majority is reached
+// 2) Everyone has voted
+// 3) Timer expires
+async function tryEarlyVoteResolve(env, roomId) {
+	const room = await env.DB.prepare(`SELECT round, phase, phase_started_at, meta FROM rooms WHERE id = ?`).bind(roomId).first();
+
+	if (!room || room.phase !== 'voting') return;
+
+	const T = getTimings(env);
+
+	let meta = {};
+	try {
+		meta = room.meta ? JSON.parse(room.meta) : {};
+	} catch {
+		meta = {};
+	}
+	if (!meta.voteStrikes) meta.voteStrikes = {};
+
+	const now = Math.floor(Date.now() / 1000);
+	const started = room.phase_started_at ? Math.floor(new Date(room.phase_started_at).getTime() / 1000) : now;
+	const elapsed = now - started;
+	const votingExpired = elapsed >= T.VOTING_TIME;
+
+	// -------------------------
+	// Load alive players
+	// -------------------------
+	const { results: alivePlayers } = await env.DB.prepare(
+		`SELECT rp.user_id, u.full_name
+		 FROM room_players rp
+		 JOIN users u ON u.id = rp.user_id
+		 WHERE rp.room_id = ?
+		 AND rp.is_alive = 1`,
+	)
+		.bind(roomId)
+		.all();
+
+	const aliveCount = alivePlayers.length;
+	if (aliveCount === 0) return;
+
+	// -------------------------
+	// Load votes
+	// -------------------------
+	const { results: voteRows } = await env.DB.prepare(
+		`SELECT voter_id, target_id
+		 FROM votes
+		 WHERE room_id = ?
+		 AND round_number = ?`,
+	)
+		.bind(roomId, room.round)
+		.all();
+
+	const votedCount = voteRows.length;
+
+	// Build vote tally
+	const voteMap = {};
+	for (const v of voteRows) {
+		if (!voteMap[v.target_id]) voteMap[v.target_id] = 0;
+
+		// Mayor's vote counts as 3 if revealed
+		const votePower = meta.mayorRevealed === v.voter_id ? meta.mayorVotePower || 3 : 1;
+		voteMap[v.target_id] += votePower;
+	}
+
+	let maxVotes = 0;
+	let topTargets = [];
+
+	for (const targetId in voteMap) {
+		const count = voteMap[targetId];
+		if (count > maxVotes) {
+			maxVotes = count;
+			topTargets = [targetId];
+		} else if (count === maxVotes) {
+			topTargets.push(targetId);
+		}
+	}
+
+	const majority = Math.ceil(aliveCount / 2);
+	const majorityReached = maxVotes >= majority;
+	const allVoted = votedCount >= aliveCount;
+
+	// Continue voting if no condition met
+	if (!majorityReached && !votingExpired && !allVoted) return;
+
+	let eliminatedUserId = null;
+	let eliminatedUserName = null;
+
+	// =====================================================
+	// 1️⃣ Early majority resolution
+	// =====================================================
+	if (majorityReached) {
+		if (topTargets.length === 1) {
+			eliminatedUserId = topTargets[0];
+
+			// Get eliminated player's name
+			const eliminatedUser = await env.DB.prepare(`SELECT full_name FROM users WHERE id = ?`).bind(eliminatedUserId).first();
+			eliminatedUserName = eliminatedUser?.full_name?.split(/\s+/)[0] || `Player`;
+
+			await eliminatePlayer(env, roomId, eliminatedUserId);
+
+			// ✅ NEW structured log
+			await logEvent(env, roomId, 'voting_result', {
+				result: 'majority',
+				eliminatedUserId: eliminatedUserId,
+				eliminatedUserName: eliminatedUserName,
+				votes: maxVotes,
+				totalPlayers: aliveCount,
+			});
+		} else {
+			// ✅ NEW structured log
+			await logEvent(env, roomId, 'voting_result', {
+				result: 'tie',
+				eliminatedUserId: null,
+				eliminatedUserName: null,
+			});
+		}
+	}
+
+	// =====================================================
+	// 2️⃣ Timeout or everyone voted
+	// =====================================================
+	else if (votingExpired || allVoted) {
+		if (topTargets.length === 1 && maxVotes > 0) {
+			eliminatedUserId = topTargets[0];
+
+			// Get eliminated player's name
+			const eliminatedUser = await env.DB.prepare(`SELECT full_name FROM users WHERE id = ?`).bind(eliminatedUserId).first();
+			eliminatedUserName = eliminatedUser?.full_name?.split(/\s+/)[0] || `Player`;
+
+			await eliminatePlayer(env, roomId, eliminatedUserId);
+
+			// ✅ NEW structured log
+			await logEvent(env, roomId, 'voting_result', {
+				result: 'highest',
+				eliminatedUserId: eliminatedUserId,
+				eliminatedUserName: eliminatedUserName,
+				votes: maxVotes,
+				totalPlayers: aliveCount,
+			});
+		} else {
+			// ✅ NEW structured log
+			await logEvent(env, roomId, 'voting_result', {
+				result: 'no_majority',
+				eliminatedUserId: null,
+				eliminatedUserName: null,
+			});
+		}
+
+		// -------------------------
+		// Strike system
+		// -------------------------
+		const votedIds = voteRows.map((v) => v.voter_id);
+
+		// Reset strikes for voters
+		for (const voterId of votedIds) {
+			meta.voteStrikes[voterId] = 0;
+		}
+
+		// Players who did not vote
+		const nonVoters = alivePlayers.filter((p) => !votedIds.includes(p.user_id));
+
+		for (const player of nonVoters) {
+			const oderId = player.user_id;
+			const userName = player.full_name?.split(/\s+/)[0] || `Player`;
+
+			const currentStrikes = meta.voteStrikes[oderId] || 0;
+			const newStrikes = currentStrikes + 1;
+			meta.voteStrikes[oderId] = newStrikes;
+
+			// ✅ NEW structured log for strikes
+			await logEvent(
+				env,
+				roomId,
+				'strike',
+				{
+					userId: oderId, // ✅ JSON key must be userId for frontend
+					userName: userName,
+					strikes: newStrikes,
+					maxStrikes: 3,
+				},
+				oderId, // ✅ This is correct (goes to user_id column)
+			);
+
+			if (newStrikes >= 3) {
+				await env.DB.prepare(
+					`UPDATE room_players
+					 SET is_alive = 0
+					 WHERE room_id = ? AND user_id = ?`,
+				)
+					.bind(roomId, oderId)
+					.run();
+
+				// ✅ NEW structured log
+				await logEvent(
+					env,
+					roomId,
+					'strike_elimination',
+					{
+						userId: oderId, // ✅ Fixed JSON key
+						userName: userName,
+					},
+					oderId, // ✅ Correct
+				);
+			}
+		}
+	}
+
+	// -------------------------
+	// Clear votes
+	// -------------------------
+	await env.DB.prepare(`DELETE FROM votes WHERE room_id = ? AND round_number = ?`).bind(roomId, room.round).run();
+
+	// -------------------------
+	// Save updated strike data
+	// -------------------------
+	await env.DB.prepare(`UPDATE rooms SET meta = ? WHERE id = ?`).bind(JSON.stringify(meta), roomId).run();
+
+	// -------------------------
+	// Check win condition
+	// -------------------------
+	const { results: players } = await env.DB.prepare(
+		`SELECT role, is_alive
+		 FROM room_players
+		 WHERE room_id = ?`,
+	)
+		.bind(roomId)
+		.all();
+
+	const winner = checkWin(players);
+
+	if (winner) {
+		await env.DB.prepare(
+			`UPDATE rooms 
+			 SET pending_winner = ? 
+			 WHERE id = ?`,
+		)
+			.bind(winner, roomId)
+			.run();
+	}
+
+	// -------------------------
+	// Move to results phase
+	// -------------------------
+	await startResultsPhase(env, roomId, eliminatedUserId);
+}
+
+async function startActionPhase(env, roomId) {
+	const now = new Date().toISOString();
+
+	await env.DB.prepare(
+		`UPDATE rooms
+		 SET phase = 'action',
+		     phase_started_at = ?
+		 WHERE id = ?`,
+	)
+		.bind(now, roomId)
+		.run();
+
+	await env.DB.prepare(
+		`UPDATE game_rounds
+		 SET phase = 'action',
+		     action_started_at = ?
+		 WHERE room_id = ? AND round_number = (
+		   SELECT round FROM rooms WHERE id = ?
+		 )`,
+	)
+		.bind(now, roomId, roomId)
+		.run();
+
+	await logEvent(env, roomId, 'phase', {
+		phase: 'action',
+	});
+}
+
+async function startVotingPhase(env, roomId) {
+	const now = new Date().toISOString();
+
+	await env.DB.prepare(
+		`UPDATE rooms
+		 SET phase = 'voting',
+		     phase_started_at = ?
+		 WHERE id = ?`,
+	)
+		.bind(now, roomId)
+		.run();
+
+	await env.DB.prepare(
+		`UPDATE game_rounds
+		 SET phase = 'voting',
+		     voting_started_at = ?
+		 WHERE room_id = ? AND round_number = (
+		   SELECT round FROM rooms WHERE id = ?
+		 )`,
+	)
+		.bind(now, roomId, roomId)
+		.run();
+
+	await logEvent(env, roomId, 'phase', {
+		phase: 'voting',
+	});
+}
+
+async function startResultsPhase(env, roomId, eliminatedUserId = null) {
+	const now = new Date().toISOString();
+
+	await env.DB.prepare(
+		`UPDATE rooms
+		 SET phase = 'results',
+		     phase_started_at = ?
+		 WHERE id = ?`,
+	)
+		.bind(now, roomId)
+		.run();
+
+	await env.DB.prepare(
+		`UPDATE game_rounds
+		 SET phase = 'results',
+		     results_started_at = ?,
+		     eliminated_user_id = ?
+		 WHERE room_id = ? AND round_number = (
+		   SELECT round FROM rooms WHERE id = ?
+		 )`,
+	)
+		.bind(now, eliminatedUserId, roomId, roomId)
+		.run();
+
+	await logEvent(env, roomId, 'phase', {
+		phase: 'results',
+	});
+}
+
+async function phaseEngine(env, room) {
+	if (room.status === 'finished') return;
+	if (room.status !== 'playing') return;
+
+	const T = getTimings(env); // ✅ dev-aware timings
+
+	const now = Math.floor(Date.now() / 1000);
+	const started = room.phase_started_at ? Math.floor(new Date(room.phase_started_at).getTime() / 1000) : now;
+	const elapsed = now - started;
+
+	if (room.phase === 'role_reveal' && elapsed >= T.ROLE_REVEAL_TIME) {
+		await env.DB.prepare(`UPDATE rooms SET phase = 'discussion', phase_started_at = CURRENT_TIMESTAMP WHERE id = ?`).bind(room.id).run();
+
+		await logEvent(env, room.id, 'phase', {
+			phase: 'discussion',
+		});
+		return;
+	}
+
+	if (room.phase === 'discussion' && elapsed >= T.DISCUSSION_TIME) {
+		await startActionPhase(env, room.id);
+		return;
+	}
+
+	// ✅ NEW: Resolve night actions before voting
+	if (room.phase === 'action' && elapsed >= T.ACTION_TIME) {
+		// Import at top of file if not already:
+		// import { resolveActionPhase } from './roles/mafia.logic.js';
+
+		// Process all night action results
+		const { resolveActionPhase } = await import('./roles/mafia.logic.js');
+		await resolveActionPhase(env, room.id);
+
+		await startVotingPhase(env, room.id);
+		return;
+	}
+
+	if (room.phase === 'voting' && elapsed >= T.VOTING_TIME) {
+		await tryEarlyVoteResolve(env, room.id);
+		return;
+	}
+
+	if (room.phase === 'results' && elapsed >= T.RESULT_TIME) {
+		const updatedRoom = await env.DB.prepare(`SELECT pending_winner FROM rooms WHERE id = ?`).bind(room.id).first();
+
+		if (updatedRoom?.pending_winner) {
+			await finishGame(env, room.id, updatedRoom.pending_winner);
+
+			await env.DB.prepare(`UPDATE rooms SET pending_winner = NULL WHERE id = ?`).bind(room.id).run();
+
+			return;
+		}
+
+		await startNextRound(env, room.id);
+	}
+}
+
+async function finishGame(env, roomId, winner) {
+	const now = new Date().toISOString();
+	const db = env.DB;
+
+	// 1️⃣ Get final round
+	const room = await db.prepare(`SELECT round FROM rooms WHERE id = ?`).bind(roomId).first();
+
+	const finalRound = room?.round || 1;
+
+	// ✅ ADD THIS LINE
+	const rolesData = await loadRolesForTheme(room?.theme || 'chrono');
+
+	// 2️⃣ Create multiplayer session
+	const sessionInsert = await db
+		.prepare(
+			`
+			INSERT INTO multiplayer_sessions (room_id, winner_team)
+			VALUES (?, ?)
+		`,
+		)
+		.bind(roomId, winner)
+		.run();
+
+	const sessionId = sessionInsert.meta.last_row_id;
+
+	// 3️⃣ Get all players in room
+	const { results: players } = await db
+		.prepare(
+			`
+			SELECT rp.user_id, rp.role
+			FROM room_players rp
+			WHERE rp.room_id = ?
+		`,
+		)
+		.bind(roomId)
+		.all();
+
+	// 4️⃣ Process each player
+	for (const p of players) {
+		const roleList = Array.isArray(rolesData) ? rolesData : Object.values(rolesData);
+		const roleMeta = roleList.find((r) => r.id === p.role);
+		const factionId = roleMeta?.faction?.id || roleMeta?.faction || 'civilian';
+
+		const isImposter = factionId === 'imposter';
+		const isNeutral = factionId === 'neutral';
+		const isCivilian = factionId === 'civilian';
+
+		const didWin = (winner === 'imposters' && isImposter) || (winner === 'civilians' && isCivilian) || (winner === 'neutral' && isNeutral);
+
+		// 💰 Coin logic
+		const coinsEarned = didWin ? 10 + finalRound * 2 : 4 + finalRound * 1;
+
+		// ⭐ XP logic (clean simple scaling)
+		const xpEarned = didWin ? 20 + finalRound * 5 : 8 + finalRound * 2;
+
+		// 4a️⃣ Update user_stats
+		await db
+			.prepare(
+				`
+				UPDATE user_stats
+				SET
+					coins = coins + ?,
+					total_xp = total_xp + ?,
+					games_played = games_played + 1,
+					wins = wins + ?,
+					losses = losses + ?,
+					updated_at = ?
+				WHERE user_id = ?
+			`,
+			)
+			.bind(coinsEarned, xpEarned, didWin ? 1 : 0, didWin ? 0 : 1, now, p.user_id)
+			.run();
+
+		// 4b️⃣ Insert multiplayer_results row
+		await db
+			.prepare(
+				`
+				INSERT INTO multiplayer_results
+				(session_id, user_id, role, did_win, coins_earned, xp_earned)
+				VALUES (?, ?, ?, ?, ?, ?)
+			`,
+			)
+			.bind(sessionId, p.user_id, p.role, didWin ? 1 : 0, coinsEarned, xpEarned)
+			.run();
+	}
+
+	// 5️⃣ Mark room finished
+	await db
+		.prepare(
+			`
+			UPDATE rooms
+			SET status = 'finished',
+			    phase = 'finished',
+			    winner_team = ?,
+			    phase_started_at = ?
+			WHERE id = ?
+		`,
+		)
+		.bind(winner, now, roomId)
+		.run();
+
+	await logEvent(env, roomId, 'finish', {
+		winner: winner,
+	});
+}
+
+export async function getGameLogs(env, roomId) {
+	const logs = await env.DB.prepare(
+		`
+		SELECT
+			l.id,
+			l.user_id,
+			l.event_type,
+			l.event_data,
+			l.phase,
+			l.round_number,
+			l.created_at
+		FROM room_logs l
+		WHERE l.room_id = ?
+		ORDER BY l.created_at ASC
+	`,
+	)
+		.bind(roomId)
+		.all();
+
+	// Parse JSON event_data for frontend
+	return logs.results.map((log) => ({
+		...log,
+		event_data: log.event_data ? JSON.parse(log.event_data) : {},
+	}));
+}
+
+export async function getChat(env, roomId, userId, markRead = false) {
+	const messages = await env.DB.prepare(
+		`
+		SELECT c.id, c.user_id, u.full_name, u.avatar, c.message, c.created_at
+		FROM room_chat c
+		JOIN users u ON u.id = c.user_id
+		WHERE c.room_id = ? AND c.message_type = 'chat'
+		ORDER BY c.created_at ASC
+	`,
+	)
+		.bind(roomId)
+		.all();
+
+	const player = await env.DB.prepare(
+		`
+		SELECT last_read_message_id
+		FROM room_players
+		WHERE room_id = ? AND user_id = ?
+	`,
+	)
+		.bind(roomId, userId)
+		.first();
+
+	const lastReadId = player?.last_read_message_id || 0;
+
+	const unreadCount = messages.results.filter((m) => m.id > lastReadId && m.user_id !== userId).length;
+
+	// ✅ Mark as read only if frontend says so
+	if (markRead && messages.results.length > 0) {
+		const lastMessageId = messages.results[messages.results.length - 1].id;
+
+		await env.DB.prepare(
+			`
+			UPDATE room_players
+			SET last_read_message_id = ?
+			WHERE room_id = ? AND user_id = ?
+		`,
+		)
+			.bind(lastMessageId, roomId, userId)
+			.run();
+	}
+
+	return {
+		messages: messages.results,
+		unreadCount,
+	};
+}
+
+export async function markChatAsRead(env, roomId, userId) {
+	const lastMessage = await env.DB.prepare(
+		`
+		SELECT id FROM room_chat
+		WHERE room_id = ? AND message_type = 'chat'
+		ORDER BY id DESC
+		LIMIT 1
+	`,
+	)
+		.bind(roomId)
+		.first();
+
+	if (!lastMessage) return;
+
+	await env.DB.prepare(
+		`
+		UPDATE room_players
+		SET last_read_message_id = ?
+		WHERE room_id = ? AND user_id = ?
+	`,
+	)
+		.bind(lastMessage.id, roomId, userId)
+		.run();
+}
+
+export async function postChat(env, roomId, userId, message) {
+	if (!message || !message.trim()) {
+		return { error: 'Message required', status: 400 };
+	}
+
+	const player = await env.DB.prepare(`SELECT 1 FROM room_players WHERE room_id = ? AND user_id = ?`).bind(roomId, userId).first();
+
+	if (!player) {
+		return { error: 'Unauthorized', status: 401 };
+	}
+
+	// ✅ NEW: Check if player is silenced by Blackmailer
+	const room = await env.DB.prepare(`SELECT round, meta FROM rooms WHERE id = ?`).bind(roomId).first();
+	let meta = {};
+	try {
+		meta = room?.meta ? JSON.parse(room.meta) : {};
+	} catch {
+		meta = {};
+	}
+
+	const isSilenced = (meta.silencedPlayers || []).some((s) => s.userId === userId && s.untilRound >= room.round);
+
+	if (isSilenced) {
+		return { error: 'You have been blackmailed and cannot speak this round', status: 403 };
+	}
+
+	await env.DB.prepare(`INSERT INTO room_chat (room_id, user_id, message) VALUES (?, ?, ?)`).bind(roomId, userId, message.trim()).run();
+
+	return { success: true, status: 200 };
+}
+
+export async function vote(env, roomId, userId, targetId) {
+	const room = await env.DB.prepare(`SELECT * FROM rooms WHERE id = ?`).bind(roomId).first();
+
+	if (!room) return { error: 'Room not found', status: 404 };
+	if (room.phase !== 'voting') return { error: 'Not in voting phase', status: 400 };
+
+	let meta = {};
+	try {
+		meta = room.meta ? JSON.parse(room.meta) : {};
+	} catch {
+		meta = {};
+	}
+
+	const isSilenced = (meta.silencedPlayers || []).some((s) => s.userId === userId && s.untilRound >= room.round);
+
+	if (isSilenced) {
+		return { error: 'You have been blackmailed and cannot vote this round', status: 403 };
+	}
+
+	const voter = await env.DB.prepare(`SELECT * FROM room_players WHERE room_id = ? AND user_id = ?`).bind(roomId, userId).first();
+
+	if (!voter || voter.is_alive === 0) return { error: 'Not allowed', status: 403 };
+
+	const target = await env.DB.prepare(`SELECT * FROM room_players WHERE room_id = ? AND user_id = ?`).bind(roomId, targetId).first();
+
+	if (!target || target.is_alive === 0) return { error: 'Invalid target', status: 400 };
+
+	const voterUser = await env.DB.prepare(`SELECT full_name FROM users WHERE id = ?`).bind(userId).first();
+
+	const targetUser = await env.DB.prepare(`SELECT full_name FROM users WHERE id = ?`).bind(targetId).first();
+
+	const voteInsert = await env.DB.prepare(
+		`INSERT OR IGNORE INTO votes
+		 (room_id, voter_id, target_id, round_number)
+		 VALUES (?, ?, ?, ?)`,
+	)
+		.bind(roomId, userId, targetId, room.round)
+		.run();
+
+	if (voteInsert.meta.changes > 0) {
+		const voterName = voterUser?.full_name?.split(/\s+/)[0] || `Player`;
+		const targetName = targetUser?.full_name?.split(/\s+/)[0] || `Player`;
+
+		await logEvent(
+			env,
+			roomId,
+			'vote',
+			{
+				voterId: userId, // ✅ Fixed
+				voterName: voterName,
+				targetId: targetId,
+				targetName: targetName,
+			},
+			userId, // ✅ Fixed
+		);
+	}
+
+	await tryEarlyVoteResolve(env, roomId);
+
+	return { success: true, status: 200 };
+}
+
+export async function getGameState(env, roomId, userId, lang = 'en') {
+	let room = await env.DB.prepare(
+		`
+		SELECT * FROM rooms WHERE id = ?
+	`,
+	)
+		.bind(roomId)
+		.first();
+
+	if (!room) {
+		return { error: 'Room not found', status: 404 };
+	}
+
+	const rolesData = await loadRolesForTheme(room.theme || 'chrono');
+
+	let leader = await env.DB.prepare(
+		`
+  SELECT id, full_name, username
+  FROM users 
+  WHERE id = (SELECT leader_id FROM rooms WHERE id = ?)
+`,
+	)
+		.bind(roomId)
+		.first();
+
+	// 🔥 RUN PHASE ENGINE
+	if (room.status === 'playing') {
+		await phaseEngine(env, room);
+
+		// Re-fetch updated room after possible transition
+		room = await env.DB.prepare(
+			`
+			SELECT * FROM rooms WHERE id = ?
+		`,
+		)
+			.bind(roomId)
+			.first();
+	}
+
+	const playersQuery = await env.DB.prepare(
+		`
+		SELECT 
+			rp.user_id,
+			rp.role,
+			rp.is_alive,
+			u.full_name,
+			u.avatar
+		FROM room_players rp
+		JOIN users u ON u.id = rp.user_id
+		WHERE rp.room_id = ?
+	`,
+	)
+		.bind(roomId)
+		.all();
+
+	const players = playersQuery.results.map((p) => {
+		const roleMeta = rolesData.find((r) => r.id === p.role);
+
+		return {
+			...p,
+			faction: roleMeta?.faction?.id || null,
+			factionName: roleMeta?.faction?.name?.[lang] || roleMeta?.faction?.name?.en || null,
+			roleName: roleMeta?.name?.[lang] || roleMeta?.name?.en || p.role,
+			roleIcon: roleMeta?.icon || null,
+			roleColor: roleMeta?.color || null,
+		};
+	});
+
+	// 🔥 GET CURRENT ROUND VOTES (only in voting phase)
+	let voteDistribution = {};
+
+	if (room.phase === 'voting') {
+		const voteRows = await env.DB.prepare(
+			`
+		SELECT 
+			v.target_id,
+			v.voter_id,
+			u.avatar
+		FROM votes v
+		JOIN users u ON u.id = v.voter_id
+		WHERE v.room_id = ?
+		AND v.round_number = ?
+		`,
+		)
+			.bind(roomId, room.round)
+			.all();
+
+		for (const row of voteRows.results) {
+			if (!voteDistribution[row.target_id]) {
+				voteDistribution[row.target_id] = [];
+			}
+			voteDistribution[row.target_id].push({
+				voterId: row.voter_id,
+				avatar: row.avatar,
+			});
+		}
+	}
+
+	const currentUser = players.find((p) => p.user_id === userId);
+
+	const roundData = await env.DB.prepare(
+		`
+		SELECT *
+		FROM game_rounds
+		WHERE room_id = ?
+		ORDER BY round_number DESC
+		LIMIT 1
+	`,
+	)
+		.bind(roomId)
+		.first();
+
+	const killData = await env.DB.prepare(
+		`
+		SELECT target_id
+		FROM round_actions
+		WHERE room_id = ?
+		AND round_number = ?
+		LIMIT 1
+	`,
+	)
+		.bind(roomId, room.round)
+		.first();
+
+	const killedThisRound = killData?.target_id || null;
+	const eliminatedThisRound = roundData?.eliminated_user_id || null;
+
+	let phaseDuration = 0;
+
+	const T = getTimings(env);
+	if (room.phase === 'discussion') phaseDuration = T.DISCUSSION_TIME;
+	if (room.phase === 'action') phaseDuration = T.ACTION_TIME;
+	if (room.phase === 'voting') phaseDuration = T.VOTING_TIME;
+	if (room.phase === 'results') phaseDuration = T.RESULT_TIME;
+
+	let timeRemaining = 0;
+
+	if (room.phase_started_at) {
+		const elapsed = Math.floor(Date.now() / 1000) - Math.floor(new Date(room.phase_started_at).getTime() / 1000);
+
+		timeRemaining = Math.max(phaseDuration - elapsed, 0);
+	}
+
+	const isAlive = currentUser?.is_alive === 1;
+	const currentUserFaction = players.find((p) => p.user_id === userId)?.faction;
+
+	const isImposter = currentUserFaction === 'imposter';
+
+	const canKill = room.phase === 'action' && isAlive && isImposter && !killedThisRound;
+
+	const canVote = room.phase === 'voting' && isAlive;
+
+	const roleData = getRoleDataById(currentUser?.role, lang);
+
+	let reward = null;
+
+	if (room.status === 'finished') {
+		const userCoins = await env.DB.prepare(`SELECT coins FROM user_stats WHERE user_id = ?`).bind(userId).first();
+
+		const isWinner =
+			(room.winner_team === 'imposters' && currentUserFaction === 'imposter') ||
+			(room.winner_team === 'civilians' && currentUserFaction === 'civilian');
+
+		const base = isWinner ? 10 : 4;
+		const bonus = isWinner ? room.round * 2 : room.round * 1;
+
+		reward = {
+			coinsEarned: base + bonus,
+			totalCoins: userCoins?.coins || 0,
+			roundReached: room.round,
+			isWinner,
+		};
+	}
+
+	let availableAction = null;
+
+	if (currentUser?.is_alive === 1 && room.status === 'playing') {
+		const used = await env.DB.prepare(
+			`
+      SELECT id FROM round_actions
+      WHERE room_id = ? 
+      AND round_number = ? 
+      AND imposter_id = ?
+    `,
+		)
+			.bind(room.id, room.round, userId)
+			.first();
+
+		if (!used) {
+			const roleMeta = rolesData.find((r) => r.id === currentUser.role);
+
+			if (roleMeta && (roleMeta.type === 'active' || roleMeta.type === 'triggered') && roleMeta.function?.trigger === room.phase) {
+				let roleConfig;
+				if (room.theme === 'mafia') {
+					roleConfig = mafiaRoleConfig;
+				} else if (room.theme === 'chrono') {
+					roleConfig = {
+						// ... your chrono config
+					};
+				} else {
+					roleConfig = {};
+				}
+
+				const config = roleConfig[roleMeta.id] || { requiresTarget: false };
+
+				availableAction = {
+					type: roleMeta.id,
+					label: roleMeta.name?.[lang] || roleMeta.name?.en || roleMeta.id,
+					trigger: room.phase.toUpperCase(),
+					requiresTarget: config.requiresTarget || false,
+					requiresTwoTargets: config.requiresTwoTargets || false,
+					requiresInput: config.requiresInput || null,
+					icon: roleMeta.icon,
+					effect: roleMeta.function?.effect?.[lang] || roleMeta.function?.effect?.en || '',
+					cooldown: roleMeta.function?.cooldown,
+				};
+			}
+		}
+	}
+
+	const chatData = await getChat(env, roomId, userId, false);
+	const logsData = await getGameLogs(env, roomId);
+
+	// ✅ NEW: Get Spy results if player is Spy
+	let spyResults = null;
+	if (currentUser?.role === 'mafia_014' && currentUser?.is_alive === 1 && room.round > 1) {
+		const { getSpyResults } = await import('./roles/mafia.logic.js');
+		spyResults = await getSpyResults(env, roomId, room.round - 1);
+	}
+
+	// ✅ NEW: Get Lookout results if player is Lookout
+	let lookoutResults = null;
+	if (currentUser?.role === 'mafia_010' && currentUser?.is_alive === 1) {
+		const { getLookoutResults } = await import('./roles/mafia.logic.js');
+		lookoutResults = await getLookoutResults(env, roomId, userId);
+	}
+
+	
+
+	// ✅ NEW: Check if current user is silenced
+	let isSilenced = false;
+	let roomMeta = {};
+	try {
+		roomMeta = room.meta ? JSON.parse(room.meta) : {};
+	} catch {
+		roomMeta = {};
+	}
+	isSilenced = (roomMeta.silencedPlayers || []).some((s) => s.userId === userId && s.untilRound >= room.round);
+
+
+	
+	return {
+		room,
+		leader,
+		players,
+		voteDistribution,
+		availableAction,
+		currentUserId: userId,
+		role: currentUser?.role || null,
+		roleData: roleData || null,
+		phase: room.phase,
+		round: room.round,
+		timeRemaining,
+		canKill,
+		canVote,
+
+		isSilenced,
+		spyResults,
+		lookoutResults,
+
+		// ⭐ BATCHED DATA
+		chat: chatData,
+		logs: logsData,
+
+		killedThisRound,
+		eliminatedThisRound,
+		winner: room.winner_team || null,
+		reward,
+		status: 200,
+	};
+}
+
+export async function listPublicRooms(env) {
+	const rooms = await env.DB.prepare(
+		`
+    SELECT 
+      r.id,
+      r.name,
+      r.status,
+      r.phase,
+      r.round,
+      r.max_players,
+      r.is_private,
+      r.theme,
+      r.created_at,
+      r.leader_id,
+      u.full_name as leader_name,
+      u.avatar as leader_avatar,
+      COUNT(p.user_id) as player_count
+    FROM rooms r
+    LEFT JOIN room_players p ON r.id = p.room_id
+    LEFT JOIN users u ON r.leader_id = u.id
+    WHERE r.status = 'waiting' AND r.is_private = 0
+    GROUP BY r.id
+    ORDER BY r.created_at DESC
+    LIMIT 50
+    `,
+	).all();
+
+	return { rooms: rooms.results, status: 200 };
+}
+
+export async function createRoom(env, userId, name, isPrivate = false, theme = 'chrono', maxPlayers = 8) {
+	if (!name || !name.trim()) {
+		return { error: 'Room name is required', status: 400 };
+	}
+
+	const validThemes = ['chrono', 'mafia', 'space', 'fantasy'];
+	if (!validThemes.includes(theme)) {
+		theme = 'chrono';
+	}
+
+	// Validate max players
+	maxPlayers = Math.min(20, Math.max(3, maxPlayers));
+
+	const roomId = crypto.randomUUID();
+
+	// 1️⃣ Create room first
+	await env.DB.prepare(
+		`
+		INSERT INTO rooms (id, name, leader_id, status, is_private, theme, max_players)
+		VALUES (?, ?, ?, 'waiting', ?, ?, ?)
+	`,
+	)
+		.bind(roomId, name.trim(), userId, isPrivate ? 1 : 0, theme, maxPlayers)
+		.run();
+
+	// 2️⃣ Add leader to room_players with placeholder role
+	await env.DB.prepare(
+		`
+		INSERT INTO room_players (room_id, user_id, role, is_alive)
+		VALUES (?, ?, 'pending', 1)
+	`,
+	)
+		.bind(roomId, userId)
+		.run();
+
+	const user = await env.DB.prepare(`SELECT full_name, avatar FROM users WHERE id = ?`).bind(userId).first();
+
+	const fullName = user?.full_name?.trim();
+
+	let firstName = `Player ${userId}`;
+
+	if (fullName) {
+		const parts = fullName.split(/\s+/);
+		firstName = parts[0];
+	}
+
+	await logEvent(
+		env,
+		roomId,
+		'create',
+		{
+			userId: userId, // ✅ Fixed
+			userName: firstName,
+		},
+		userId, // ✅ Fixed
+	);
+
+	await logEvent(
+		env,
+		roomId,
+		'join',
+		{
+			userId: userId, // ✅ Fixed
+			userName: firstName,
+		},
+		userId, // ✅ Fixed
+	);
+
+	return { roomId, status: 200 };
+}
+
+export async function joinRoom(env, roomId, userId) {
+	const room = await env.DB.prepare(`SELECT * FROM rooms WHERE id = ?`).bind(roomId).first();
+
+	if (!room) return { error: 'Room not found', status: 404 };
+	if (room.status !== 'waiting') return { error: 'Game already started', status: 400 };
+
+	if (room.max_players) {
+		const count = await env.DB.prepare(`SELECT COUNT(*) as c FROM room_players WHERE room_id = ?`).bind(roomId).first();
+
+		if (count.c >= room.max_players) return { error: 'Room full', status: 400 };
+	}
+
+	await env.DB.prepare(
+		`
+		INSERT OR IGNORE INTO room_players (room_id, user_id, role, is_alive)
+		VALUES (?, ?, 'pending', 1)
+	`,
+	)
+		.bind(roomId, userId)
+		.run();
+
+	const user = await env.DB.prepare(`SELECT full_name, avatar FROM users WHERE id = ?`).bind(userId).first();
+
+	const displayName = user?.full_name || `Player ${userId}`;
+
+	const [firstName] = displayName.split(/\s+/);
+
+	await logEvent(
+		env,
+		roomId,
+		'join',
+		{
+			userId: userId,
+			userName: firstName,
+		},
+		userId,
+	);
+
+	return { success: true, status: 200 };
+}
+
+export async function leaveRoom(env, roomId, userId) {
+	const db = env.DB;
+
+	try {
+		const room = await db.prepare(`SELECT id, leader_id, status FROM rooms WHERE id = ?`).bind(roomId).first();
+
+		if (!room) {
+			return { error: 'Room not found', status: 404 };
+		}
+
+		const user = await env.DB.prepare(`SELECT full_name, avatar FROM users WHERE id = ?`).bind(userId).first();
+
+		const [firstName] = user?.full_name.split(/\s+/);
+
+		const player = await db
+			.prepare(
+				`
+                SELECT user_id, is_alive, joined_at
+                FROM room_players
+                WHERE room_id = ? AND user_id = ?
+            `,
+			)
+			.bind(roomId, userId)
+			.first();
+
+		if (!player) {
+			return { error: 'Player not in room', status: 400 };
+		}
+
+		const isGameStarted = room.status === 'playing';
+
+		// === LOBBY LEAVE ===
+		if (!isGameStarted) {
+			await db.prepare(`DELETE FROM room_players WHERE room_id = ? AND user_id = ?`).bind(roomId, userId).run();
+
+			await logEvent(
+				env,
+				roomId,
+				'leave',
+				{
+					userId: userId, // ✅ Fixed
+					userName: firstName,
+					context: 'lobby',
+				},
+				userId, // ✅ Fixed
+			);
+
+			const remainingPlayers = await db
+				.prepare(
+					`
+                    SELECT user_id
+                    FROM room_players
+                    WHERE room_id = ?
+                    ORDER BY joined_at ASC
+                `,
+				)
+				.bind(roomId)
+				.all();
+
+			const count = remainingPlayers.results.length;
+
+			if (count === 0) {
+				await db.prepare(`DELETE FROM rooms WHERE id = ?`).bind(roomId).run();
+
+				return { success: true, status: 200 };
+			}
+
+			// Reassign leader if needed
+			if (room.leader_id === userId) {
+				const newLeader = remainingPlayers.results[0].user_id;
+
+				const newLeaderUser = await db.prepare(`SELECT full_name FROM users WHERE id = ?`).bind(newLeader).first();
+
+				const fullName = newLeaderUser?.full_name?.trim();
+
+				let firstName = `Player ${newLeader}`;
+
+				if (fullName) {
+					const parts = fullName.split(/\s+/);
+					firstName = parts[0];
+				}
+
+				await db.prepare(`UPDATE rooms SET leader_id = ? WHERE id = ?`).bind(newLeader, roomId).run();
+
+				await logEvent(
+					env,
+					roomId,
+					'leader_change',
+					{
+						newLeaderId: newLeader,
+						newLeaderName: firstName,
+					},
+					null,
+				);
+			}
+
+			return { success: true, status: 200 };
+		}
+
+		// === IN-GAME LEAVE ===
+
+		// Mark as dead (do NOT delete)
+		await db
+			.prepare(
+				`
+                UPDATE room_players
+                SET is_alive = 0
+                WHERE room_id = ? AND user_id = ?
+            `,
+			)
+			.bind(roomId, userId)
+			.run();
+
+		await logEvent(
+			env,
+			roomId,
+			'leave',
+			{
+				userId: userId, // ✅ Fixed
+				userName: firstName,
+				context: 'game',
+			},
+			userId, // ✅ Fixed
+		);
+
+		// Recalculate win condition
+		const { results: players } = await db
+			.prepare(
+				`
+		SELECT role, is_alive
+		FROM room_players
+		WHERE room_id = ?
+		`,
+			)
+			.bind(roomId)
+			.all();
+
+		const winner = checkWin(players);
+
+		if (winner) {
+			await finishGame(env, roomId, winner);
+		}
+
+		return { success: true, status: 200 };
+	} catch {
+		return { error: 'Failed to leave room', status: 500 };
+	}
+}
+
+export async function startGame(env, roomId, userId) {
+	const room = await env.DB.prepare(`SELECT * FROM rooms WHERE id = ?`).bind(roomId).first();
+
+	if (!room) {
+		return { error: 'Room not found', status: 404 };
+	}
+
+	const rolesData = await loadRolesForTheme(room.theme || 'chrono');
+
+	if (room.status !== 'waiting') return { error: 'Game already started', status: 400 };
+
+	if (room.leader_id !== userId) {
+		return { error: 'Only leader can start', status: 403 };
+	}
+
+	const playersQuery = await env.DB.prepare(`SELECT * FROM room_players WHERE room_id = ?`).bind(roomId).all();
+
+	const players = playersQuery.results;
+
+	if (players.length < 3) {
+		return { error: 'Minimum 3 players required', status: 400 };
+	}
+
+	// CLEAR LOGS ON GAME START
+	await env.DB.prepare(`DELETE FROM room_logs WHERE room_id = ?`).bind(roomId).run();
+
+	await logEvent(env, roomId, 'start', {
+		playerCount: players.length,
+	});
+
+	/* =====================================================
+   1️⃣ BUILD ROLE POOL FROM roles.json (NO DUPLICATES)
+===================================================== */
+
+	const playerCount = players.length;
+
+	// Get all available roles by faction
+	const imposters = shuffle([...rolesData.filter((r) => r.faction.id === 'imposter')]);
+	const civilians = shuffle([...rolesData.filter((r) => r.faction.id === 'civilian')]);
+	const neutrals = shuffle([...rolesData.filter((r) => r.faction.id === 'neutral')]);
+
+	// Calculate imposters count (at least 1, max based on player count)
+	const imposterCount = Math.max(1, Math.floor(playerCount / 5));
+
+	const rolePool = [];
+	const usedRoleIds = new Set(); // ✅ Track used roles to prevent duplicates
+
+	// ✅ Pick unique imposters
+	let impostersPicked = 0;
+	for (const role of imposters) {
+		if (impostersPicked >= imposterCount) break;
+		if (!usedRoleIds.has(role.id)) {
+			rolePool.push(role.id);
+			usedRoleIds.add(role.id);
+			impostersPicked++;
+		}
+	}
+
+	// ✅ If not enough unique imposters, fill with duplicates (fallback)
+	while (impostersPicked < imposterCount && imposters.length > 0) {
+		const fallbackRole = imposters[impostersPicked % imposters.length];
+		rolePool.push(fallbackRole.id);
+		impostersPicked++;
+	}
+
+	// ✅ Optional: Add 1 neutral if enough players (6+)
+	if (playerCount >= 6 && neutrals.length > 0) {
+		const neutralRole = neutrals[0]; // Already shuffled
+		if (!usedRoleIds.has(neutralRole.id)) {
+			rolePool.push(neutralRole.id);
+			usedRoleIds.add(neutralRole.id);
+		}
+	}
+
+	// ✅ Fill remaining slots with unique civilians
+	let civilianIndex = 0;
+	while (rolePool.length < playerCount) {
+		if (civilianIndex < civilians.length) {
+			const civilianRole = civilians[civilianIndex];
+			if (!usedRoleIds.has(civilianRole.id)) {
+				rolePool.push(civilianRole.id);
+				usedRoleIds.add(civilianRole.id);
+			} else {
+				// Role already used, try next
+				civilianIndex++;
+				continue;
+			}
+			civilianIndex++;
+		} else {
+			// ✅ Not enough unique civilians - allow duplicates as fallback
+			// Reset and pick from beginning (allows duplicates now)
+			const fallbackCivilian = civilians[rolePool.length % civilians.length];
+			rolePool.push(fallbackCivilian.id);
+		}
+	}
+
+	// ✅ Final shuffle of the role pool
+	shuffle(rolePool);
+
+	/* =====================================================
+	   2️⃣ ASSIGN ROLES TO PLAYERS
+	===================================================== */
+
+	for (let i = 0; i < players.length; i++) {
+		await env.DB.prepare(
+			`
+			UPDATE room_players
+			SET role = ?, is_alive = 1
+			WHERE room_id = ? AND user_id = ?
+			`,
+		)
+			.bind(rolePool[i], roomId, players[i].user_id)
+			.run();
+	}
+
+	/* =====================================================
+	   3️⃣ START GAME
+	===================================================== */
+
+	await env.DB.prepare(
+		`
+		UPDATE rooms
+		SET status = 'playing',
+			phase = 'role_reveal',
+			round = 1,
+			phase_started_at = CURRENT_TIMESTAMP
+		WHERE id = ?
+		`,
+	)
+		.bind(roomId)
+		.run();
+
+	await env.DB.prepare(
+		`
+	INSERT INTO game_rounds (
+		room_id,
+		round_number,
+		phase,
+		discussion_started_at
+	)
+	VALUES (?, 1, 'discussion', CURRENT_TIMESTAMP)
+	`,
+	)
+		.bind(roomId)
+		.run();
+
+	return { success: true, status: 200 };
+}
+
+
+
+
+
+
+
+// worker/roles/mafia.logic.js
+
+// ═══════════════════════════════════════════════════════════════════════════
+// CLASSIC MAFIA ROLE ABILITIES
+// ═══════════════════════════════════════════════════════════════════════════
+
+async function getRoom(env, roomId) {
+	return await env.DB.prepare(`SELECT * FROM rooms WHERE id = ?`).bind(roomId).first();
+}
+
+async function getPlayer(env, roomId, userId) {
+	return await env.DB.prepare(`SELECT * FROM room_players WHERE room_id = ? AND user_id = ?`).bind(roomId, userId).first();
+}
+
+async function getUserInfo(env, userId) {
+	if (!userId) return { userId: null, userName: 'Unknown' };
+
+	const user = await env.DB.prepare(`SELECT id, full_name FROM users WHERE id = ?`).bind(userId).first();
+
+	return {
+		userId: userId,
+		userName: user?.full_name?.split(/\s+/)[0] || 'Unknown',
+	};
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// LOGGING SYSTEM - ANONYMOUS & TRANSLATABLE
+// ═══════════════════════════════════════════════════════════════════════════
+
+/**
+ * Log a PUBLIC event (visible to all players)
+ * - No actor identity (userId/userName of who performed action)
+ * - Only victim/target info when it becomes public knowledge
+ * - Uses translation keys for frontend narrative
+ */
+async function logPublicEvent(env, roomId, eventType, eventData) {
+	const room = await env.DB.prepare(`SELECT phase, round FROM rooms WHERE id = ?`).bind(roomId).first();
+
+	await env.DB.prepare(
+		`INSERT INTO room_logs (room_id, user_id, event_type, event_data, phase, round_number)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+	)
+		.bind(roomId, null, eventType, JSON.stringify(eventData), room?.phase || null, room?.round || null)
+		.run();
+}
+
+/**
+ * Log a PRIVATE event (visible only to specific player)
+ * - Includes actor's userId so frontend can filter
+ * - Used for personal action confirmations
+ */
+async function logPrivateEvent(env, roomId, userId, eventType, eventData) {
+	const room = await env.DB.prepare(`SELECT phase, round FROM rooms WHERE id = ?`).bind(roomId).first();
+
+	await env.DB.prepare(
+		`INSERT INTO room_logs (room_id, user_id, event_type, event_data, phase, round_number)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+	)
+		.bind(roomId, userId, eventType, JSON.stringify({ ...eventData, isPrivate: true }), room?.phase || null, room?.round || null)
+		.run();
+}
+
+async function hasUsedAction(env, roomId, round, userId) {
+	const existing = await env.DB.prepare(
+		`SELECT id FROM round_actions
+     WHERE room_id = ? AND round_number = ? AND imposter_id = ?`,
+	)
+		.bind(roomId, round, userId)
+		.first();
+
+	return !!existing;
+}
+
+// worker/roles/mafia.logic.js
+
+async function recordAction(env, roomId, round, userId, targetId, actionType) {
+  // Check if action already exists for this player this round
+  const existing = await env.DB.prepare(
+    `SELECT id FROM round_actions
+     WHERE room_id = ? AND round_number = ? AND imposter_id = ?`
+  )
+    .bind(roomId, round, userId)
+    .first();
+
+  if (existing) {
+    // Update existing action
+    await env.DB.prepare(
+      `UPDATE round_actions 
+       SET target_id = ?, action_type = ?
+       WHERE room_id = ? AND round_number = ? AND imposter_id = ?`
+    )
+      .bind(targetId || null, actionType, roomId, round, userId)
+      .run();
+  } else {
+    // Insert new action
+    await env.DB.prepare(
+      `INSERT INTO round_actions (room_id, round_number, imposter_id, target_id, action_type)
+       VALUES (?, ?, ?, ?, ?)`
+    )
+      .bind(roomId, round, userId, targetId || null, actionType)
+      .run();
+  }
+}
+
+async function getRoomMeta(env, roomId) {
+	const room = await getRoom(env, roomId);
+	try {
+		return room?.meta ? JSON.parse(room.meta) : {};
+	} catch {
+		return {};
+	}
+}
+
+async function setRoomMeta(env, roomId, meta) {
+	await env.DB.prepare(`UPDATE rooms SET meta = ? WHERE id = ?`).bind(JSON.stringify(meta), roomId).run();
+}
+
+/* =========================================================
+   MAFIA_001: GODFATHER
+   Phase: action
+   Effect: Kill one target. Appears innocent to Sheriff.
+========================================================= */
+export async function mafia_001(env, roomId, userId, targetId) {
+	const room = await getRoom(env, roomId);
+	if (!room || room.phase !== 'action') return { error: 'Invalid phase' };
+
+	const player = await getPlayer(env, roomId, userId);
+	if (!player || !player.is_alive || player.role !== 'mafia_001') {
+		return { error: 'Unauthorized' };
+	}
+
+	if (!targetId) return { error: 'Target required' };
+	if (await hasUsedAction(env, roomId, room.round, userId)) {
+		return { error: 'Action already used' };
+	}
+
+	const target = await getPlayer(env, roomId, targetId);
+	if (!target || !target.is_alive) return { error: 'Invalid target' };
+
+	const targetInfo = await getUserInfo(env, targetId);
+	const meta = await getRoomMeta(env, roomId);
+
+	// Check if target is protected by Doctor
+	if (meta.protectedPlayer === targetId) {
+		await recordAction(env, roomId, room.round, userId, targetId, 'godfather_blocked');
+		
+		// Private feedback to attacker only
+		await logPrivateEvent(env, roomId, userId, 'action_result', {
+			action: 'kill',
+			outcome: 'blocked',
+			messageKey: 'mafia.action.targetProtected'
+		});
+		
+		return { success: true, message: 'Your target was protected!' };
+	}
+
+	// Record the kill (will be resolved in resolveActionPhase)
+	await recordAction(env, roomId, room.round, userId, targetId, 'kill');
+
+	// Private confirmation to attacker only
+	await logPrivateEvent(env, roomId, userId, 'action_result', {
+		action: 'kill',
+		outcome: 'pending',
+		messageKey: 'mafia.action.killOrdered'
+	});
+
+	return { success: true };
+}
+
+/* =========================================================
+   MAFIA_002: MAFIOSO
+   Phase: action
+   Effect: Kill one target player.
+========================================================= */
+export async function mafia_002(env, roomId, userId, targetId) {
+	const room = await getRoom(env, roomId);
+	if (!room || room.phase !== 'action') return { error: 'Invalid phase' };
+
+	const player = await getPlayer(env, roomId, userId);
+	if (!player || !player.is_alive || player.role !== 'mafia_002') {
+		return { error: 'Unauthorized' };
+	}
+
+	if (!targetId) return { error: 'Target required' };
+	if (await hasUsedAction(env, roomId, room.round, userId)) {
+		return { error: 'Action already used' };
+	}
+
+	const target = await getPlayer(env, roomId, targetId);
+	if (!target || !target.is_alive) return { error: 'Invalid target' };
+
+	const meta = await getRoomMeta(env, roomId);
+
+	if (meta.protectedPlayer === targetId) {
+		await recordAction(env, roomId, room.round, userId, targetId, 'mafioso_blocked');
+		
+		await logPrivateEvent(env, roomId, userId, 'action_result', {
+			action: 'kill',
+			outcome: 'blocked',
+			messageKey: 'mafia.action.targetProtected'
+		});
+		
+		return { success: true, message: 'Your target was protected!' };
+	}
+
+	await recordAction(env, roomId, room.round, userId, targetId, 'kill');
+
+	await logPrivateEvent(env, roomId, userId, 'action_result', {
+		action: 'kill',
+		outcome: 'pending',
+		messageKey: 'mafia.action.killOrdered'
+	});
+
+	return { success: true };
+}
+
+/* =========================================================
+   MAFIA_003: CONSIGLIERE
+   Phase: action
+   Effect: Reveal the exact role of one player.
+========================================================= */
+export async function mafia_003(env, roomId, userId, targetId) {
+	const room = await getRoom(env, roomId);
+	if (!room || room.phase !== 'action') return { error: 'Invalid phase' };
+
+	const player = await getPlayer(env, roomId, userId);
+	if (!player || !player.is_alive || player.role !== 'mafia_003') {
+		return { error: 'Unauthorized' };
+	}
+
+	if (!targetId) return { error: 'Target required' };
+	if (await hasUsedAction(env, roomId, room.round, userId)) {
+		return { error: 'Action already used' };
+	}
+
+	const target = await getPlayer(env, roomId, targetId);
+	if (!target || !target.is_alive) return { error: 'Invalid target' };
+
+	const targetInfo = await getUserInfo(env, targetId);
+	const meta = await getRoomMeta(env, roomId);
+
+	// Check if role-blocked
+	if (meta.roleBlocked?.includes(userId)) {
+		await recordAction(env, roomId, room.round, userId, targetId, 'consigliere_blocked');
+		
+		await logPrivateEvent(env, roomId, userId, 'action_result', {
+			action: 'investigate',
+			outcome: 'blocked',
+			messageKey: 'common.action.roleBlocked'
+		});
+		
+		return { success: true, message: 'You were role-blocked!', role: null };
+	}
+
+	await recordAction(env, roomId, room.round, userId, targetId, 'consigliere');
+
+	// Private result - only the Consigliere sees this
+	await logPrivateEvent(env, roomId, userId, 'action_result', {
+		action: 'investigate_role',
+		outcome: 'success',
+		targetName: targetInfo.userName,
+		targetRole: target.role, // roleId for frontend translation
+		messageKey: 'mafia.consigliere.result'
+	});
+
+	return {
+		success: true,
+		targetRole: target.role,
+		targetName: targetInfo.userName,
+		message: `Your target's role is: ${target.role}`,
+	};
+}
+
+/* =========================================================
+   MAFIA_004: BLACKMAILER
+   Phase: action
+   Effect: Silence one player for the next round.
+========================================================= */
+export async function mafia_004(env, roomId, userId, targetId) {
+	const room = await getRoom(env, roomId);
+	if (!room || room.phase !== 'action') return { error: 'Invalid phase' };
+
+	const player = await getPlayer(env, roomId, userId);
+	if (!player || !player.is_alive || player.role !== 'mafia_004') {
+		return { error: 'Unauthorized' };
+	}
+
+	if (!targetId) return { error: 'Target required' };
+	if (await hasUsedAction(env, roomId, room.round, userId)) {
+		return { error: 'Action already used' };
+	}
+
+	const target = await getPlayer(env, roomId, targetId);
+	if (!target || !target.is_alive) return { error: 'Invalid target' };
+
+	const targetInfo = await getUserInfo(env, targetId);
+
+	// Store silenced player in room meta
+	const meta = await getRoomMeta(env, roomId);
+	meta.silencedPlayers = meta.silencedPlayers || [];
+	meta.silencedPlayers.push({
+		userId: targetId,
+		untilRound: room.round + 1,
+	});
+	await setRoomMeta(env, roomId, meta);
+
+	await recordAction(env, roomId, room.round, userId, targetId, 'blackmail');
+
+	// Public event - everyone sees someone was silenced (but not by whom)
+	await logPublicEvent(env, roomId, 'night_silence', {
+		targetId: targetInfo.userId,
+		targetName: targetInfo.userName,
+		messageKey: 'night.silence'
+	});
+
+	// Private confirmation
+	await logPrivateEvent(env, roomId, userId, 'action_result', {
+		action: 'silence',
+		outcome: 'success',
+		targetName: targetInfo.userName,
+		messageKey: 'mafia.blackmailer.success'
+	});
+
+	return { success: true, message: 'Target has been blackmailed.' };
+}
+
+/* =========================================================
+   MAFIA_005: FRAMER
+   Phase: action
+   Effect: Frame one player to appear as Mafia.
+========================================================= */
+export async function mafia_005(env, roomId, userId, targetId) {
+	const room = await getRoom(env, roomId);
+	if (!room || room.phase !== 'action') return { error: 'Invalid phase' };
+
+	const player = await getPlayer(env, roomId, userId);
+	if (!player || !player.is_alive || player.role !== 'mafia_005') {
+		return { error: 'Unauthorized' };
+	}
+
+	if (!targetId) return { error: 'Target required' };
+	if (await hasUsedAction(env, roomId, room.round, userId)) {
+		return { error: 'Action already used' };
+	}
+
+	const target = await getPlayer(env, roomId, targetId);
+	if (!target || !target.is_alive) return { error: 'Invalid target' };
+
+	const targetInfo = await getUserInfo(env, targetId);
+
+	// Store framed player in room meta
+	const meta = await getRoomMeta(env, roomId);
+	meta.framedPlayers = meta.framedPlayers || [];
+	meta.framedPlayers.push({
+		userId: targetId,
+		forRound: room.round,
+	});
+	await setRoomMeta(env, roomId, meta);
+
+	await recordAction(env, roomId, room.round, userId, targetId, 'frame');
+
+	// NO public log - framing is completely hidden
+	// Private confirmation only
+	await logPrivateEvent(env, roomId, userId, 'action_result', {
+		action: 'frame',
+		outcome: 'success',
+		targetName: targetInfo.userName,
+		messageKey: 'mafia.framer.success'
+	});
+
+	return { success: true, message: 'Target has been framed.' };
+}
+
+/* =========================================================
+   MAFIA_006: SHERIFF
+   Phase: action
+   Effect: Investigate if a player is Mafia or Innocent.
+========================================================= */
+export async function mafia_006(env, roomId, userId, targetId) {
+	const room = await getRoom(env, roomId);
+	if (!room || room.phase !== 'action') return { error: 'Invalid phase' };
+
+	const player = await getPlayer(env, roomId, userId);
+	if (!player || !player.is_alive || player.role !== 'mafia_006') {
+		return { error: 'Unauthorized' };
+	}
+
+	if (!targetId) return { error: 'Target required' };
+	if (await hasUsedAction(env, roomId, room.round, userId)) {
+		return { error: 'Action already used' };
+	}
+
+	const target = await getPlayer(env, roomId, targetId);
+	if (!target || !target.is_alive) return { error: 'Invalid target' };
+
+	const targetInfo = await getUserInfo(env, targetId);
+	const meta = await getRoomMeta(env, roomId);
+
+	// Check if role-blocked
+	if (meta.roleBlocked?.includes(userId)) {
+		await recordAction(env, roomId, room.round, userId, targetId, 'sheriff_blocked');
+		
+		await logPrivateEvent(env, roomId, userId, 'action_result', {
+			action: 'investigate',
+			outcome: 'blocked',
+			messageKey: 'common.action.roleBlocked'
+		});
+		
+		return { success: true, message: 'You were role-blocked!', result: null };
+	}
+
+	// Determine investigation result
+	let result = 'innocent';
+
+	// Check if target is framed
+	const isFramed = meta.framedPlayers?.some((f) => f.userId === targetId && f.forRound === room.round);
+
+	// Mafia roles (except Godfather who appears innocent)
+	const mafiaRoles = ['mafia_002', 'mafia_003', 'mafia_004', 'mafia_005'];
+	const isMafia = mafiaRoles.includes(target.role);
+	const isSK = target.role === 'mafia_015';
+
+	if (isFramed || isMafia || isSK) {
+		result = 'suspicious';
+	}
+
+	// Godfather always appears innocent
+	if (target.role === 'mafia_001') {
+		result = 'innocent';
+	}
+
+	await recordAction(env, roomId, room.round, userId, targetId, 'sheriff');
+
+	// Private result only - investigation results are secret
+	await logPrivateEvent(env, roomId, userId, 'action_result', {
+		action: 'investigate',
+		outcome: 'success',
+		targetName: targetInfo.userName,
+		result: result, // 'innocent' or 'suspicious'
+		messageKey: `town.sheriff.result.${result}`
+	});
+
+	return {
+		success: true,
+		result: result,
+		message: `Your target appears ${result}.`,
+	};
+}
+
+/* =========================================================
+   MAFIA_007: DOCTOR
+   Phase: action
+   Effect: Protect one player from being killed.
+========================================================= */
+export async function mafia_007(env, roomId, userId, targetId) {
+	const room = await getRoom(env, roomId);
+	if (!room || room.phase !== 'action') return { error: 'Invalid phase' };
+
+	const player = await getPlayer(env, roomId, userId);
+	if (!player || !player.is_alive || player.role !== 'mafia_007') {
+		return { error: 'Unauthorized' };
+	}
+
+	if (!targetId) return { error: 'Target required' };
+	if (await hasUsedAction(env, roomId, room.round, userId)) {
+		return { error: 'Action already used' };
+	}
+
+	const target = await getPlayer(env, roomId, targetId);
+	if (!target || !target.is_alive) return { error: 'Invalid target' };
+
+	const targetInfo = await getUserInfo(env, targetId);
+	const meta = await getRoomMeta(env, roomId);
+
+	if (meta.mayorRevealed === targetId) {
+		return { error: 'Cannot heal the revealed Mayor' };
+	}
+
+	// Check if role-blocked
+	if (meta.roleBlocked?.includes(userId)) {
+		await recordAction(env, roomId, room.round, userId, targetId, 'doctor_blocked');
+		
+		await logPrivateEvent(env, roomId, userId, 'action_result', {
+			action: 'protect',
+			outcome: 'blocked',
+			messageKey: 'common.action.roleBlocked'
+		});
+		
+		return { success: true, message: 'You were role-blocked!' };
+	}
+
+	// Set protection
+	meta.protectedPlayer = targetId;
+	if (targetId === userId) {
+		meta.lastSelfHeal = room.round;
+	}
+	await setRoomMeta(env, roomId, meta);
+
+	await recordAction(env, roomId, room.round, userId, targetId, 'protect');
+
+	// Private confirmation only
+	await logPrivateEvent(env, roomId, userId, 'action_result', {
+		action: 'protect',
+		outcome: 'success',
+		targetName: targetInfo.userName,
+		messageKey: 'town.doctor.protecting'
+	});
+
+	return { success: true, message: 'You are protecting your target tonight.' };
+}
+
+/* =========================================================
+   MAFIA_008: VIGILANTE
+   Phase: action
+   Effect: Kill one player. Die from guilt if they're innocent.
+========================================================= */
+export async function mafia_008(env, roomId, userId, targetId) {
+	const room = await getRoom(env, roomId);
+	if (!room || room.phase !== 'action') return { error: 'Invalid phase' };
+
+	const player = await getPlayer(env, roomId, userId);
+	if (!player || !player.is_alive || player.role !== 'mafia_008') {
+		return { error: 'Unauthorized' };
+	}
+
+	if (!targetId) return { error: 'Target required' };
+	if (await hasUsedAction(env, roomId, room.round, userId)) {
+		return { error: 'Action already used' };
+	}
+
+	const target = await getPlayer(env, roomId, targetId);
+	if (!target || !target.is_alive) return { error: 'Invalid target' };
+
+	const targetInfo = await getUserInfo(env, targetId);
+	const meta = await getRoomMeta(env, roomId);
+
+	// Check if role-blocked
+	if (meta.roleBlocked?.includes(userId)) {
+		await recordAction(env, roomId, room.round, userId, targetId, 'vigilante_blocked');
+		
+		await logPrivateEvent(env, roomId, userId, 'action_result', {
+			action: 'shoot',
+			outcome: 'blocked',
+			messageKey: 'common.action.roleBlocked'
+		});
+		
+		return { success: true, message: 'You were role-blocked!' };
+	}
+
+	// Check if target is protected
+	if (meta.protectedPlayer === targetId) {
+		await recordAction(env, roomId, room.round, userId, targetId, 'vigilante_blocked');
+		
+		await logPrivateEvent(env, roomId, userId, 'action_result', {
+			action: 'shoot',
+			outcome: 'blocked',
+			messageKey: 'common.action.targetProtected'
+		});
+		
+		return { success: true, message: 'Your target was protected!' };
+	}
+
+	// Record kill
+	await recordAction(env, roomId, room.round, userId, targetId, 'vigilante_kill');
+
+	// Check if killing innocent (civilian faction)
+	const civilianRoles = [
+		'mafia_006', 'mafia_007', 'mafia_008', 'mafia_009', 
+		'mafia_010', 'mafia_011', 'mafia_012', 'mafia_013', 'mafia_014',
+	];
+
+	if (civilianRoles.includes(target.role)) {
+		meta.guiltyVigilante = userId;
+		await setRoomMeta(env, roomId, meta);
+	}
+
+	// Private confirmation
+	await logPrivateEvent(env, roomId, userId, 'action_result', {
+		action: 'shoot',
+		outcome: 'pending',
+		targetName: targetInfo.userName,
+		messageKey: 'town.vigilante.shot'
+	});
+
+	return { success: true, message: 'You shot your target.' };
+}
+
+/* =========================================================
+   MAFIA_009: ESCORT
+   Phase: action
+   Effect: Role-block one player.
+========================================================= */
+export async function mafia_009(env, roomId, userId, targetId) {
+	const room = await getRoom(env, roomId);
+	if (!room || room.phase !== 'action') return { error: 'Invalid phase' };
+
+	const player = await getPlayer(env, roomId, userId);
+	if (!player || !player.is_alive || player.role !== 'mafia_009') {
+		return { error: 'Unauthorized' };
+	}
+
+	if (!targetId) return { error: 'Target required' };
+	if (await hasUsedAction(env, roomId, room.round, userId)) {
+		return { error: 'Action already used' };
+	}
+
+	const target = await getPlayer(env, roomId, targetId);
+	if (!target || !target.is_alive) return { error: 'Invalid target' };
+
+	const targetInfo = await getUserInfo(env, targetId);
+
+	// Add target to role-blocked list
+	const meta = await getRoomMeta(env, roomId);
+	meta.roleBlocked = meta.roleBlocked || [];
+	meta.roleBlocked.push(targetId);
+	await setRoomMeta(env, roomId, meta);
+
+	await recordAction(env, roomId, room.round, userId, targetId, 'roleblock');
+
+	// NO public log - role blocking is hidden
+	// Private confirmation only
+	await logPrivateEvent(env, roomId, userId, 'action_result', {
+		action: 'roleblock',
+		outcome: 'success',
+		targetName: targetInfo.userName,
+		messageKey: 'town.escort.blocking'
+	});
+
+	return { success: true, message: 'You are blocking your target tonight.' };
+}
+
+/* =========================================================
+   MAFIA_010: LOOKOUT
+   Phase: action
+   Effect: See who visited your target.
+========================================================= */
+export async function mafia_010(env, roomId, userId, targetId) {
+	const room = await getRoom(env, roomId);
+	if (!room || room.phase !== 'action') return { error: 'Invalid phase' };
+
+	const player = await getPlayer(env, roomId, userId);
+	if (!player || !player.is_alive || player.role !== 'mafia_010') {
+		return { error: 'Unauthorized' };
+	}
+
+	if (!targetId) return { error: 'Target required' };
+	if (await hasUsedAction(env, roomId, room.round, userId)) {
+		return { error: 'Action already used' };
+	}
+
+	const targetInfo = await getUserInfo(env, targetId);
+	const meta = await getRoomMeta(env, roomId);
+
+	// Check if role-blocked
+	if (meta.roleBlocked?.includes(userId)) {
+		await recordAction(env, roomId, room.round, userId, targetId, 'lookout_blocked');
+		
+		await logPrivateEvent(env, roomId, userId, 'action_result', {
+			action: 'watch',
+			outcome: 'blocked',
+			messageKey: 'common.action.roleBlocked'
+		});
+		
+		return { success: true, message: 'You were role-blocked!', visitors: [] };
+	}
+
+	// Store lookout target
+	meta.lookoutTargets = meta.lookoutTargets || [];
+	meta.lookoutTargets.push({
+		lookoutId: userId,
+		watchingId: targetId,
+		round: room.round,
+	});
+	await setRoomMeta(env, roomId, meta);
+
+	await recordAction(env, roomId, room.round, userId, targetId, 'lookout');
+
+	// Private confirmation
+	await logPrivateEvent(env, roomId, userId, 'action_result', {
+		action: 'watch',
+		outcome: 'pending',
+		targetName: targetInfo.userName,
+		messageKey: 'town.lookout.watching'
+	});
+
+	return {
+		success: true,
+		message: 'You are watching your target. Results will appear after the action phase.',
+	};
+}
+
+/* =========================================================
+   MAFIA_011: MAYOR
+   Phase: voting
+   Effect: Reveal as Mayor — vote counts as 3.
+========================================================= */
+/* =========================================================
+   MAFIA_011: MAYOR - No target (reveals self during VOTING)
+========================================================= */
+export async function mafia_011(env, roomId, userId) {
+  const room = await getRoom(env, roomId);
+  if (!room || room.phase !== 'voting') {
+    return { error: 'Can only reveal during voting phase' };
+  }
+
+  const player = await getPlayer(env, roomId, userId);
+  if (!player || !player.is_alive || player.role !== 'mafia_011') {
+    return { error: 'Unauthorized' };
+  }
+
+  const userInfo = await getUserInfo(env, userId);
+  const meta = await getRoomMeta(env, roomId);
+
+  if (meta.mayorRevealed === userId) {
+    return { error: 'Already revealed as Mayor' };
+  }
+
+  // Mark as revealed
+  meta.mayorRevealed = userId;
+  meta.mayorVotePower = 3;
+  await setRoomMeta(env, roomId, meta);
+
+  // ✅ Record action with NULL target (self-action)
+  await recordAction(env, roomId, room.round, userId, null, 'mayor_reveal');
+
+  // Public announcement
+  await logPublicEvent(env, roomId, 'mayor_reveal', {
+    userId: userInfo.userId,
+    userName: userInfo.userName,
+  });
+
+  return {
+    success: true,
+    message: 'You revealed yourself as Mayor! Your vote now counts as 3.',
+  };
+}
+
+/* =========================================================
+   MAFIA_012: MEDIUM - No target (contacts dead during DISCUSSION)
+========================================================= */
+export async function mafia_012(env, roomId, userId) {
+  const room = await getRoom(env, roomId);
+  if (!room || room.phase !== 'discussion') {
+    return { error: 'Can only use during discussion phase' };
+  }
+
+  const player = await getPlayer(env, roomId, userId);
+  if (!player || !player.is_alive || player.role !== 'mafia_012') {
+    return { error: 'Unauthorized' };
+  }
+
+  if (await hasUsedAction(env, roomId, room.round, userId)) {
+    return { error: 'Already used this round' };
+  }
+
+  // Find most recently killed player
+  const { results: recentKills } = await env.DB.prepare(
+    `SELECT ra.target_id, rp.role, u.full_name
+     FROM round_actions ra
+     JOIN room_players rp ON rp.user_id = ra.target_id AND rp.room_id = ra.room_id
+     JOIN users u ON u.id = ra.target_id
+     WHERE ra.room_id = ?
+     AND ra.action_type IN ('kill', 'vigilante_kill', 'sk_kill')
+     AND ra.target_id IS NOT NULL
+     ORDER BY ra.round_number DESC, ra.id DESC
+     LIMIT 1`
+  )
+    .bind(roomId)
+    .all();
+
+  // ✅ Record action with NULL target
+  await recordAction(env, roomId, room.round, userId, null, 'medium_seance');
+
+  if (recentKills.length === 0) {
+    await logPrivateEvent(env, roomId, userId, 'action_result', {
+      action: 'seance',
+      outcome: 'no_spirits',
+    });
+
+    return { 
+      success: true, 
+      message: 'No spirits to contact.',
+      spirit: null 
+    };
+  }
+
+  const deadPlayer = recentKills[0];
+  const deadPlayerName = deadPlayer.full_name?.split(/\s+/)[0] || 'Unknown';
+
+  await logPrivateEvent(env, roomId, userId, 'action_result', {
+    action: 'seance',
+    outcome: 'success',
+    spiritName: deadPlayerName,
+    spiritRole: deadPlayer.role,
+  });
+
+  return {
+    success: true,
+    spirit: {
+      name: deadPlayerName,
+      role: deadPlayer.role,
+    },
+    message: `You contacted ${deadPlayerName}'s spirit. They were a ${deadPlayer.role}.`,
+  };
+}
+
+/* =========================================================
+   MAFIA_013: VETERAN - No target (alerts self during ACTION)
+========================================================= */
+export async function mafia_013(env, roomId, userId) {
+  const room = await getRoom(env, roomId);
+  if (!room || room.phase !== 'action') {
+    return { error: 'Can only alert during action phase' };
+  }
+
+  const player = await getPlayer(env, roomId, userId);
+  if (!player || !player.is_alive || player.role !== 'mafia_013') {
+    return { error: 'Unauthorized' };
+  }
+
+  const meta = await getRoomMeta(env, roomId);
+  meta.veteranAlerts = meta.veteranAlerts || {};
+  const usedAlerts = meta.veteranAlerts[userId] || 0;
+
+  if (usedAlerts >= 3) {
+    return { error: 'No alerts remaining (max 3)' };
+  }
+
+  if (await hasUsedAction(env, roomId, room.round, userId)) {
+    return { error: 'Already used this round' };
+  }
+
+  // Increment alert count
+  meta.veteranAlerts[userId] = usedAlerts + 1;
+  
+  // Add to on-alert list for this night
+  meta.onAlert = meta.onAlert || [];
+  if (!meta.onAlert.includes(userId)) {
+    meta.onAlert.push(userId);
+  }
+  
+  await setRoomMeta(env, roomId, meta);
+
+  // ✅ Record action with NULL target (self-action)
+  await recordAction(env, roomId, room.round, userId, null, 'veteran_alert');
+
+  await logPrivateEvent(env, roomId, userId, 'action_result', {
+    action: 'alert',
+    outcome: 'success',
+    alertsRemaining: 3 - (usedAlerts + 1),
+  });
+
+  return {
+    success: true,
+    message: `You are on alert! (${3 - usedAlerts - 1} alerts remaining)`,
+    alertsRemaining: 3 - usedAlerts - 1,
+  };
+}
+
+/* =========================================================
+   MAFIA_014: SPY - PASSIVE (no action needed)
+========================================================= */
+export async function mafia_014(env, roomId, userId) {
+  // Spy is completely passive
+  // Results are shown automatically in getGameState via getSpyResults()
+  return {
+    success: true,
+    message: 'Your ability is passive. You will automatically see Mafia targets after each night.',
+    isPassive: true,
+  };
+}
+
+/* =========================================================
+   MAFIA_015: SERIAL KILLER
+   Phase: action
+   Effect: Kill one player independently.
+========================================================= */
+export async function mafia_015(env, roomId, userId, targetId) {
+	const room = await getRoom(env, roomId);
+	if (!room || room.phase !== 'action') return { error: 'Invalid phase' };
+
+	const player = await getPlayer(env, roomId, userId);
+	if (!player || !player.is_alive || player.role !== 'mafia_015') {
+		return { error: 'Unauthorized' };
+	}
+
+	if (!targetId) return { error: 'Target required' };
+	if (await hasUsedAction(env, roomId, room.round, userId)) {
+		return { error: 'Action already used' };
+	}
+
+	const target = await getPlayer(env, roomId, targetId);
+	if (!target || !target.is_alive) return { error: 'Invalid target' };
+
+	const targetInfo = await getUserInfo(env, targetId);
+	const meta = await getRoomMeta(env, roomId);
+
+	// Check if role-blocked (SK attacks the blocker!)
+	if (meta.roleBlocked?.includes(userId)) {
+		const { results: blockers } = await env.DB.prepare(
+			`SELECT imposter_id FROM round_actions
+       WHERE room_id = ? AND round_number = ? AND action_type = 'roleblock' AND target_id = ?`,
+		)
+			.bind(roomId, room.round, userId)
+			.all();
+
+		if (blockers.length > 0) {
+			await recordAction(env, roomId, room.round, userId, blockers[0].imposter_id, 'sk_retaliation');
+
+			await logPrivateEvent(env, roomId, userId, 'action_result', {
+				action: 'retaliation',
+				outcome: 'success',
+				messageKey: 'neutral.sk.retaliation'
+			});
+
+			return { success: true, message: "Someone tried to role-block you. They won't make that mistake again." };
+		}
+	}
+
+	// Check if target is protected
+	if (meta.protectedPlayer === targetId) {
+		await recordAction(env, roomId, room.round, userId, targetId, 'sk_blocked');
+		
+		await logPrivateEvent(env, roomId, userId, 'action_result', {
+			action: 'kill',
+			outcome: 'blocked',
+			messageKey: 'common.action.targetProtected'
+		});
+		
+		return { success: true, message: 'Your target was protected!' };
+	}
+
+	// Check if target is a Veteran on alert
+	if (meta.onAlert?.includes(targetId)) {
+		await recordAction(env, roomId, room.round, targetId, userId, 'veteran_counter');
+
+		await logPrivateEvent(env, roomId, userId, 'action_result', {
+			action: 'kill',
+			outcome: 'countered',
+			messageKey: 'neutral.sk.killedByVeteran'
+		});
+
+		return { success: true, message: 'Your target was a Veteran on alert! You were killed!' };
+	}
+
+	await recordAction(env, roomId, room.round, userId, targetId, 'sk_kill');
+
+	await logPrivateEvent(env, roomId, userId, 'action_result', {
+		action: 'kill',
+		outcome: 'pending',
+		messageKey: 'neutral.sk.claimed'
+	});
+
+	return { success: true, message: 'You have claimed another victim.' };
+}
+
+/* =========================================================
+   EXPORT ROLE ACTION MAP
+========================================================= */
+export const roleActionMap = {
+	mafia_001,
+	mafia_002,
+	mafia_003,
+	mafia_004,
+	mafia_005,
+	mafia_006,
+	mafia_007,
+	mafia_008,
+	mafia_009,
+	mafia_010,
+	mafia_011,
+	mafia_012,
+	mafia_013,
+	mafia_014,
+	mafia_015,
+};
+
+/* =========================================================
+   PHASE RESOLUTION - PUBLIC OUTCOMES ONLY
+========================================================= */
+
+export async function resolveActionPhase(env, roomId) {
+	const room = await getRoom(env, roomId);
+	const meta = await getRoomMeta(env, roomId);
+
+	// 1. Process all kills
+	const { results: kills } = await env.DB.prepare(
+		`SELECT target_id, action_type, imposter_id
+     FROM round_actions
+     WHERE room_id = ? AND round_number = ?
+     AND action_type IN ('kill', 'vigilante_kill', 'sk_kill', 'sk_retaliation', 'veteran_counter')`,
+	)
+		.bind(roomId, room.round)
+		.all();
+
+	const killedPlayers = [];
+	const savedPlayers = [];
+
+	for (const kill of kills) {
+		const targetInfo = await getUserInfo(env, kill.target_id);
+
+		// Check if target was protected
+		if (meta.protectedPlayer === kill.target_id) {
+			savedPlayers.push(targetInfo);
+			continue;
+		}
+
+		// Mark player as dead
+		await env.DB.prepare(
+			`UPDATE room_players SET is_alive = 0 
+       WHERE room_id = ? AND user_id = ?`,
+		)
+			.bind(roomId, kill.target_id)
+			.run();
+
+		killedPlayers.push({
+			...targetInfo,
+			causeType: kill.action_type
+		});
+	}
+
+	// Log PUBLIC deaths (anonymous - no attacker info)
+	for (const victim of killedPlayers) {
+		// Determine narrative cause key based on action type
+		let causeKey = 'night.death.unknown';
+		if (['kill', 'sk_kill'].includes(victim.causeType)) {
+			causeKey = 'night.death.murdered';
+		} else if (victim.causeType === 'vigilante_kill') {
+			causeKey = 'night.death.shot';
+		} else if (victim.causeType === 'sk_retaliation') {
+			causeKey = 'night.death.retaliation';
+		} else if (victim.causeType === 'veteran_counter') {
+			causeKey = 'night.death.veteranKill';
+		}
+
+		await logPublicEvent(env, roomId, 'night_kill', {
+			targetId: victim.userId,
+			targetName: victim.userName,
+			causeKey: causeKey,
+			messageKey: 'night.kill'
+		});
+	}
+
+	// Log PUBLIC saves (optional - reveals doctor exists)
+	if (savedPlayers.length > 0) {
+		await logPublicEvent(env, roomId, 'night_save', {
+			count: savedPlayers.length,
+			messageKey: 'night.save'
+		});
+	}
+
+	// 2. Process Veteran alerts
+	if (meta.onAlert && meta.onAlert.length > 0) {
+		for (const veteranId of meta.onAlert) {
+			const { results: visitors } = await env.DB.prepare(
+				`SELECT imposter_id, action_type
+         FROM round_actions
+         WHERE room_id = ? AND round_number = ? AND target_id = ?`,
+			)
+				.bind(roomId, room.round, veteranId)
+				.all();
+
+			for (const visitor of visitors) {
+				const visitorInfo = await getUserInfo(env, visitor.imposter_id);
+
+				await env.DB.prepare(
+					`UPDATE room_players SET is_alive = 0
+           WHERE room_id = ? AND user_id = ?`,
+				)
+					.bind(roomId, visitor.imposter_id)
+					.run();
+
+				// PUBLIC log - veteran kill
+				await logPublicEvent(env, roomId, 'veteran_kill', {
+					targetId: visitorInfo.userId,
+					targetName: visitorInfo.userName,
+					messageKey: 'night.veteranKill'
+				});
+			}
+		}
+	}
+
+	// 3. Process guilty Vigilante
+	if (meta.guiltyVigilante) {
+		const guiltyInfo = await getUserInfo(env, meta.guiltyVigilante);
+
+		await env.DB.prepare(
+			`UPDATE room_players SET is_alive = 0
+       WHERE room_id = ? AND user_id = ?`,
+		)
+			.bind(roomId, meta.guiltyVigilante)
+			.run();
+
+		// PUBLIC log - guilt death
+		await logPublicEvent(env, roomId, 'guilt_death', {
+			targetId: guiltyInfo.userId,
+			targetName: guiltyInfo.userName,
+			messageKey: 'night.guiltDeath'
+		});
+	}
+
+	// 4. Calculate Lookout results
+	if (meta.lookoutTargets) {
+		for (const lookout of meta.lookoutTargets) {
+			if (lookout.round !== room.round) continue;
+
+			const { results: visitors } = await env.DB.prepare(
+				`SELECT imposter_id FROM round_actions
+         WHERE room_id = ? AND round_number = ? AND target_id = ?`,
+			)
+				.bind(roomId, room.round, lookout.watchingId)
+				.all();
+
+			meta.lookoutResults = meta.lookoutResults || {};
+			meta.lookoutResults[lookout.lookoutId] = visitors.map((v) => v.imposter_id);
+
+			// Send PRIVATE result to lookout
+			if (visitors.length > 0) {
+				const visitorNames = [];
+				for (const v of visitors) {
+					const vInfo = await getUserInfo(env, v.imposter_id);
+					visitorNames.push(vInfo.userName);
+				}
+
+				await logPrivateEvent(env, roomId, lookout.lookoutId, 'lookout_result', {
+					action: 'watch',
+					outcome: 'success',
+					visitors: visitorNames,
+					messageKey: 'town.lookout.sawVisitors'
+				});
+			} else {
+				await logPrivateEvent(env, roomId, lookout.lookoutId, 'lookout_result', {
+					action: 'watch',
+					outcome: 'empty',
+					messageKey: 'town.lookout.noVisitors'
+				});
+			}
+		}
+	}
+
+	// 5. Clear round-specific meta
+	meta.protectedPlayer = null;
+	meta.roleBlocked = [];
+	meta.framedPlayers = [];
+	meta.onAlert = [];
+	meta.guiltyVigilante = null;
+	meta.lookoutTargets = [];
+
+	// Clean up expired silences
+	meta.silencedPlayers = (meta.silencedPlayers || []).filter((s) => s.untilRound > room.round);
+
+	await setRoomMeta(env, roomId, meta);
+
+	return { success: true };
+}
+
+/* =========================================================
+   HELPER FUNCTIONS
+========================================================= */
+
+export async function getSpyResults(env, roomId, round) {
+	const { results: mafiaActions } = await env.DB.prepare(
+		`SELECT ra.target_id, u.full_name as targetName
+     FROM round_actions ra
+     JOIN users u ON u.id = ra.target_id
+     JOIN room_players rp ON rp.user_id = ra.imposter_id AND rp.room_id = ra.room_id
+     WHERE ra.room_id = ? 
+     AND ra.round_number = ?
+     AND rp.role IN ('mafia_001', 'mafia_002', 'mafia_003', 'mafia_004', 'mafia_005')`,
+	)
+		.bind(roomId, round)
+		.all();
+
+	return mafiaActions;
+}
+
+export async function getLookoutResults(env, roomId, userId) {
+	const meta = await getRoomMeta(env, roomId);
+
+	if (!meta.lookoutResults || !meta.lookoutResults[userId]) {
+		return [];
+	}
+
+	const visitorIds = meta.lookoutResults[userId];
+
+	if (visitorIds.length === 0) return [];
+
+	const { results: visitors } = await env.DB.prepare(
+		`SELECT u.id, u.full_name
+     FROM users u
+     WHERE u.id IN (${visitorIds.map(() => '?').join(',')})`,
+	)
+		.bind(...visitorIds)
+		.all();
+
+	return visitors;
+}
+
+export async function isPlayerSilenced(env, roomId, userId) {
+	const room = await getRoom(env, roomId);
+	const meta = await getRoomMeta(env, roomId);
+
+	return (meta.silencedPlayers || []).some(
+		(s) => s.userId === userId && s.untilRound >= room.round,
+	);
+}
+
+export async function getMayorVotePower(env, roomId, userId) {
+	const meta = await getRoomMeta(env, roomId);
+
+	if (meta.mayorRevealed === userId) {
+		return meta.mayorVotePower || 3;
+	}
+
+	return 1;
+}
+
+
+// roles/mafia.json
+
+[
+  {
+    "id": "mafia_001",
+    "name": {
+      "en": "Godfather",
+      "ar": "العرّاب",
+      "fr": "Parrain"
+    },
+    "description": {
+      "en": "You are the head of the Mafia family. You order kills each night and appear innocent to any investigation. Your word is law in the underworld.",
+      "ar": "أنت رئيس عائلة المافيا. تأمر بالقتل كل ليلة وتظهر بريئاً لأي تحقيق. كلمتك هي القانون في العالم السفلي.",
+      "fr": "Vous êtes le chef de la famille Mafia. Vous ordonnez des meurtres chaque nuit et apparaissez innocent lors des enquêtes. Votre parole fait loi dans le monde souterrain."
+    },
+    "type": "active",
+    "faction": {
+      "id": "imposter",
+      "name": {
+        "en": "Mafia",
+        "ar": "المافيا",
+        "fr": "Mafia"
+      }
+    },
+    "rarity": {
+      "id": "legendary",
+      "name": {
+        "en": "Legendary",
+        "ar": "أسطوري",
+        "fr": "Légendaire"
+      }
+    },
+    "function": {
+      "trigger": "action",
+      "effect": {
+        "en": "Kill one target. You appear innocent when investigated by the Sheriff.",
+        "ar": "اقتل هدفاً واحداً. تظهر بريئاً عند التحقيق من قبل الشريف.",
+        "fr": "Tuez une cible. Vous apparaissez innocent lors des enquêtes du Shérif."
+      },
+      "cooldown": 1
+    },
+    "icon": "fa-user-tie",
+    "color": {
+      "text": "#DC2626",
+      "background": "#1C1917"
+    }
+  },
+  {
+    "id": "mafia_002",
+    "name": {
+      "en": "Mafioso",
+      "ar": "المافيوزو",
+      "fr": "Mafioso"
+    },
+    "description": {
+      "en": "You are the loyal enforcer of the Mafia. You carry out the Godfather's orders without question. If there's no Godfather, you become the killer.",
+      "ar": "أنت المنفذ المخلص للمافيا. تنفذ أوامر العراب دون تردد. إذا لم يكن هناك عراب، تصبح أنت القاتل.",
+      "fr": "Vous êtes l'exécuteur loyal de la Mafia. Vous exécutez les ordres du Parrain sans poser de questions. S'il n'y a pas de Parrain, vous devenez le tueur."
+    },
+    "type": "active",
+    "faction": {
+      "id": "imposter",
+      "name": {
+        "en": "Mafia",
+        "ar": "المافيا",
+        "fr": "Mafia"
+      }
+    },
+    "rarity": {
+      "id": "epic",
+      "name": {
+        "en": "Epic",
+        "ar": "ملحمي",
+        "fr": "Épique"
+      }
+    },
+    "function": {
+      "trigger": "action",
+      "effect": {
+        "en": "Kill one target player. Standard mafia kill ability.",
+        "ar": "اقتل لاعباً واحداً. قدرة القتل الأساسية للمافيا.",
+        "fr": "Tuez un joueur cible. Capacité de meurtre standard de la Mafia."
+      },
+      "cooldown": 1
+    },
+    "icon": "fa-gun",
+    "color": {
+      "text": "#EF4444",
+      "background": "#1A0F0F"
+    }
+  },
+  {
+    "id": "mafia_003",
+    "name": {
+      "en": "Consigliere",
+      "ar": "المستشار",
+      "fr": "Conseiller"
+    },
+    "description": {
+      "en": "You are the Mafia's intelligence gatherer. Each night, you can investigate one player to learn their exact role, not just their faction.",
+      "ar": "أنت جامع معلومات المافيا. كل ليلة، يمكنك التحقيق في لاعب واحد لمعرفة دوره بالضبط، وليس فقط فصيله.",
+      "fr": "Vous êtes le collecteur de renseignements de la Mafia. Chaque nuit, vous pouvez enquêter sur un joueur pour connaître son rôle exact, pas seulement sa faction."
+    },
+    "type": "active",
+    "faction": {
+      "id": "imposter",
+      "name": {
+        "en": "Mafia",
+        "ar": "المافيا",
+        "fr": "Mafia"
+      }
+    },
+    "rarity": {
+      "id": "epic",
+      "name": {
+        "en": "Epic",
+        "ar": "ملحمي",
+        "fr": "Épique"
+      }
+    },
+    "function": {
+      "trigger": "action",
+      "effect": {
+        "en": "Reveal the exact role of one target player (private information).",
+        "ar": "اكشف الدور الدقيق للاعب مستهدف (معلومات خاصة).",
+        "fr": "Révélez le rôle exact d'un joueur cible (information privée)."
+      },
+      "cooldown": 1
+    },
+    "icon": "fa-user-secret",
+    "color": {
+      "text": "#F97316",
+      "background": "#1C1210"
+    }
+  },
+  {
+    "id": "mafia_004",
+    "name": {
+      "en": "Blackmailer",
+      "ar": "المُبتز",
+      "fr": "Maître-chanteur"
+    },
+    "description": {
+      "en": "You hold dark secrets over the town. Each night, you can blackmail one player, preventing them from speaking or voting during the next discussion phase.",
+      "ar": "أنت تحمل أسراراً مظلمة عن المدينة. كل ليلة، يمكنك ابتزاز لاعب واحد، مما يمنعه من التحدث أو التصويت خلال مرحلة النقاش التالية.",
+      "fr": "Vous détenez de sombres secrets sur la ville. Chaque nuit, vous pouvez faire chanter un joueur, l'empêchant de parler ou de voter lors de la prochaine phase de discussion."
+    },
+    "type": "active",
+    "faction": {
+      "id": "imposter",
+      "name": {
+        "en": "Mafia",
+        "ar": "المافيا",
+        "fr": "Mafia"
+      }
+    },
+    "rarity": {
+      "id": "rare",
+      "name": {
+        "en": "Rare",
+        "ar": "نادر",
+        "fr": "Rare"
+      }
+    },
+    "function": {
+      "trigger": "action",
+      "effect": {
+        "en": "Silence one player — they cannot chat or vote next round.",
+        "ar": "أسكت لاعباً واحداً — لا يمكنه الدردشة أو التصويت في الجولة القادمة.",
+        "fr": "Réduisez au silence un joueur — il ne peut ni parler ni voter au prochain tour."
+      },
+      "cooldown": 2
+    },
+    "icon": "fa-comment-slash",
+    "color": {
+      "text": "#A855F7",
+      "background": "#1B1024"
+    }
+  },
+  {
+    "id": "mafia_005",
+    "name": {
+      "en": "Framer",
+      "ar": "المُلفّق",
+      "fr": "Manipulateur"
+    },
+    "description": {
+      "en": "You plant false evidence. Each night, you can frame one player to appear as Mafia to any investigator who checks them that round.",
+      "ar": "أنت تزرع أدلة مزيفة. كل ليلة، يمكنك تلفيق تهمة للاعب واحد ليظهر كمافيا لأي محقق يفحصه في تلك الجولة.",
+      "fr": "Vous plantez de fausses preuves. Chaque nuit, vous pouvez piéger un joueur pour qu'il apparaisse comme Mafia à tout enquêteur qui le vérifie ce tour."
+    },
+    "type": "active",
+    "faction": {
+      "id": "imposter",
+      "name": {
+        "en": "Mafia",
+        "ar": "المافيا",
+        "fr": "Mafia"
+      }
+    },
+    "rarity": {
+      "id": "rare",
+      "name": {
+        "en": "Rare",
+        "ar": "نادر",
+        "fr": "Rare"
+      }
+    },
+    "function": {
+      "trigger": "action",
+      "effect": {
+        "en": "Frame one player — they appear as Mafia to investigators this round.",
+        "ar": "لفّق تهمة للاعب — يظهر كمافيا للمحققين هذه الجولة.",
+        "fr": "Piégez un joueur — il apparaît comme Mafia aux enquêteurs ce tour."
+      },
+      "cooldown": 2
+    },
+    "icon": "fa-mask",
+    "color": {
+      "text": "#FACC15",
+      "background": "#1C1917"
+    }
+  },
+  {
+    "id": "mafia_006",
+    "name": {
+      "en": "Sheriff",
+      "ar": "الشريف",
+      "fr": "Shérif"
+    },
+    "description": {
+      "en": "You are the town's lead investigator. Each night, you can investigate one player to determine if they are aligned with the Mafia or innocent.",
+      "ar": "أنت المحقق الرئيسي في المدينة. كل ليلة، يمكنك التحقيق في لاعب واحد لتحديد ما إذا كان منتمياً للمافيا أم بريئاً.",
+      "fr": "Vous êtes l'enquêteur principal de la ville. Chaque nuit, vous pouvez enquêter sur un joueur pour déterminer s'il est aligné avec la Mafia ou innocent."
+    },
+    "type": "active",
+    "faction": {
+      "id": "civilian",
+      "name": {
+        "en": "Town",
+        "ar": "المدينة",
+        "fr": "Ville"
+      }
+    },
+    "rarity": {
+      "id": "epic",
+      "name": {
+        "en": "Epic",
+        "ar": "ملحمي",
+        "fr": "Épique"
+      }
+    },
+    "function": {
+      "trigger": "action",
+      "effect": {
+        "en": "Investigate one player — learn if they are Mafia or Innocent (Godfather appears innocent).",
+        "ar": "حقق في لاعب واحد — اعرف إذا كان مافيا أو بريء (العراب يظهر بريئاً).",
+        "fr": "Enquêtez sur un joueur — découvrez s'il est Mafia ou Innocent (le Parrain apparaît innocent)."
+      },
+      "cooldown": 1
+    },
+    "icon": "fa-magnifying-glass",
+    "color": {
+      "text": "#3B82F6",
+      "background": "#0F172A"
+    }
+  },
+  {
+    "id": "mafia_007",
+    "name": {
+      "en": "Doctor",
+      "ar": "الطبيب",
+      "fr": "Médecin"
+    },
+    "description": {
+      "en": "You have sworn to protect the innocent. Each night, you can choose one player to heal, preventing them from being killed that night.",
+      "ar": "لقد أقسمت على حماية الأبرياء. كل ليلة، يمكنك اختيار لاعب واحد لعلاجه، مما يمنع مقتله في تلك الليلة.",
+      "fr": "Vous avez juré de protéger les innocents. Chaque nuit, vous pouvez choisir un joueur à soigner, l'empêchant d'être tué cette nuit."
+    },
+    "type": "active",
+    "faction": {
+      "id": "civilian",
+      "name": {
+        "en": "Town",
+        "ar": "المدينة",
+        "fr": "Ville"
+      }
+    },
+    "rarity": {
+      "id": "epic",
+      "name": {
+        "en": "Epic",
+        "ar": "ملحمي",
+        "fr": "Épique"
+      }
+    },
+    "function": {
+      "trigger": "action",
+      "effect": {
+        "en": "Protect one player from being killed tonight. Cannot self-heal two nights in a row.",
+        "ar": "احمِ لاعباً واحداً من القتل الليلة. لا يمكن علاج نفسك ليلتين متتاليتين.",
+        "fr": "Protégez un joueur d'être tué cette nuit. Vous ne pouvez pas vous auto-soigner deux nuits de suite."
+      },
+      "cooldown": 1
+    },
+    "icon": "fa-kit-medical",
+    "color": {
+      "text": "#22C55E",
+      "background": "#052E16"
+    }
+  },
+  {
+    "id": "mafia_008",
+    "name": {
+      "en": "Vigilante",
+      "ar": "الحارس",
+      "fr": "Justicier"
+    },
+    "description": {
+      "en": "You take justice into your own hands. You can kill one player at night, but be careful — if you kill a civilian, you die from guilt.",
+      "ar": "أنت تأخذ العدالة بيدك. يمكنك قتل لاعب واحد في الليل، لكن كن حذراً — إذا قتلت مدنياً، ستموت من الذنب.",
+      "fr": "Vous prenez la justice en main. Vous pouvez tuer un joueur la nuit, mais attention — si vous tuez un civil, vous mourrez de culpabilité."
+    },
+    "type": "active",
+    "faction": {
+      "id": "civilian",
+      "name": {
+        "en": "Town",
+        "ar": "المدينة",
+        "fr": "Ville"
+      }
+    },
+    "rarity": {
+      "id": "legendary",
+      "name": {
+        "en": "Legendary",
+        "ar": "أسطوري",
+        "fr": "Légendaire"
+      }
+    },
+    "function": {
+      "trigger": "action",
+      "effect": {
+        "en": "Kill one player. If the target is a civilian, you die from guilt next round.",
+        "ar": "اقتل لاعباً واحداً. إذا كان الهدف مدنياً، ستموت من الذنب في الجولة القادمة.",
+        "fr": "Tuez un joueur. Si la cible est un civil, vous mourrez de culpabilité au tour suivant."
+      },
+      "cooldown": 2
+    },
+    "icon": "fa-crosshairs",
+    "color": {
+      "text": "#F59E0B",
+      "background": "#1C1710"
+    }
+  },
+  {
+    "id": "mafia_009",
+    "name": {
+      "en": "Escort",
+      "ar": "المُعطّل",
+      "fr": "Escorte"
+    },
+    "description": {
+      "en": "You distract your target. Each night, you can role-block one player, preventing them from using their ability that night.",
+      "ar": "أنت تُشتت هدفك. كل ليلة، يمكنك تعطيل دور لاعب واحد، مما يمنعه من استخدام قدرته في تلك الليلة.",
+      "fr": "Vous distrayez votre cible. Chaque nuit, vous pouvez bloquer le rôle d'un joueur, l'empêchant d'utiliser sa capacité cette nuit."
+    },
+    "type": "active",
+    "faction": {
+      "id": "civilian",
+      "name": {
+        "en": "Town",
+        "ar": "المدينة",
+        "fr": "Ville"
+      }
+    },
+    "rarity": {
+      "id": "rare",
+      "name": {
+        "en": "Rare",
+        "ar": "نادر",
+        "fr": "Rare"
+      }
+    },
+    "function": {
+      "trigger": "action",
+      "effect": {
+        "en": "Block one player's ability for this round. They cannot perform their night action.",
+        "ar": "عطّل قدرة لاعب واحد هذه الجولة. لا يمكنه تنفيذ فعله الليلي.",
+        "fr": "Bloquez la capacité d'un joueur ce tour. Il ne peut pas effectuer son action nocturne."
+      },
+      "cooldown": 1
+    },
+    "icon": "fa-ban",
+    "color": {
+      "text": "#EC4899",
+      "background": "#1F1020"
+    }
+  },
+  {
+    "id": "mafia_010",
+    "name": {
+      "en": "Lookout",
+      "ar": "المُراقب",
+      "fr": "Guetteur"
+    },
+    "description": {
+      "en": "You watch from the shadows. Each night, you can watch one player's house and see everyone who visited them that night.",
+      "ar": "أنت تراقب من الظلال. كل ليلة، يمكنك مراقبة منزل لاعب واحد ورؤية كل من زاره في تلك الليلة.",
+      "fr": "Vous observez depuis les ombres. Chaque nuit, vous pouvez surveiller la maison d'un joueur et voir tous ceux qui l'ont visité cette nuit."
+    },
+    "type": "active",
+    "faction": {
+      "id": "civilian",
+      "name": {
+        "en": "Town",
+        "ar": "المدينة",
+        "fr": "Ville"
+      }
+    },
+    "rarity": {
+      "id": "rare",
+      "name": {
+        "en": "Rare",
+        "ar": "نادر",
+        "fr": "Rare"
+      }
+    },
+    "function": {
+      "trigger": "action",
+      "effect": {
+        "en": "Watch one player — see a list of all players who targeted them this round.",
+        "ar": "راقب لاعباً واحداً — شاهد قائمة بجميع اللاعبين الذين استهدفوه هذه الجولة.",
+        "fr": "Surveillez un joueur — voyez la liste de tous les joueurs qui l'ont ciblé ce tour."
+      },
+      "cooldown": 1
+    },
+    "icon": "fa-eye",
+    "color": {
+      "text": "#06B6D4",
+      "background": "#0E1A22"
+    }
+  },
+  {
+    "id": "mafia_011",
+    "name": {
+      "en": "Mayor",
+      "ar": "العمدة",
+      "fr": "Maire"
+    },
+    "description": {
+      "en": "You are the elected leader of the town. Once per game, you can reveal yourself as Mayor, and your vote will count as three votes from that point on.",
+      "ar": "أنت القائد المنتخب للمدينة. مرة واحدة في اللعبة، يمكنك الكشف عن نفسك كعمدة، وسيُحسب صوتك كثلاثة أصوات من تلك اللحظة.",
+      "fr": "Vous êtes le chef élu de la ville. Une fois par partie, vous pouvez vous révéler comme Maire, et votre vote comptera comme trois votes à partir de ce moment."
+    },
+    "type": "triggered",
+    "faction": {
+      "id": "civilian",
+      "name": {
+        "en": "Town",
+        "ar": "المدينة",
+        "fr": "Ville"
+      }
+    },
+    "rarity": {
+      "id": "legendary",
+      "name": {
+        "en": "Legendary",
+        "ar": "أسطوري",
+        "fr": "Légendaire"
+      }
+    },
+    "function": {
+      "trigger": "voting",
+      "effect": {
+        "en": "Reveal yourself as Mayor — your vote now counts as 3 votes. Cannot be healed after revealing.",
+        "ar": "اكشف عن نفسك كعمدة — صوتك الآن يُحسب كـ3 أصوات. لا يمكن علاجك بعد الكشف.",
+        "fr": "Révélez-vous comme Maire — votre vote compte maintenant comme 3 votes. Vous ne pouvez plus être soigné après révélation."
+      },
+      "cooldown": 99
+    },
+    "icon": "fa-landmark",
+    "color": {
+      "text": "#FBBF24",
+      "background": "#1C1917"
+    }
+  },
+  {
+    "id": "mafia_012",
+    "name": {
+      "en": "Medium",
+      "ar": "الوسيط",
+      "fr": "Médium"
+    },
+    "description": {
+      "en": "You can speak to the dead. During discussion, you may receive the last message from a recently deceased player, potentially revealing crucial information.",
+      "ar": "يمكنك التحدث إلى الموتى. أثناء النقاش، يمكنك تلقي الرسالة الأخيرة من لاعب توفي مؤخراً، مما قد يكشف معلومات حاسمة.",
+      "fr": "Vous pouvez parler aux morts. Pendant la discussion, vous pouvez recevoir le dernier message d'un joueur récemment décédé, révélant potentiellement des informations cruciales."
+    },
+    "type": "active",
+    "faction": {
+      "id": "civilian",
+      "name": {
+        "en": "Town",
+        "ar": "المدينة",
+        "fr": "Ville"
+      }
+    },
+    "rarity": {
+      "id": "rare",
+      "name": {
+        "en": "Rare",
+        "ar": "نادر",
+        "fr": "Rare"
+      }
+    },
+    "function": {
+      "trigger": "discussion",
+      "effect": {
+        "en": "Receive the last action or message from the most recently killed player.",
+        "ar": "استقبل آخر فعل أو رسالة من اللاعب الذي قُتل مؤخراً.",
+        "fr": "Recevez la dernière action ou message du joueur le plus récemment tué."
+      },
+      "cooldown": 2
+    },
+    "icon": "fa-ghost",
+    "color": {
+      "text": "#A78BFA",
+      "background": "#1E1B4B"
+    }
+  },
+  {
+    "id": "mafia_013",
+    "name": {
+      "en": "Veteran",
+      "ar": "المحارب القديم",
+      "fr": "Vétéran"
+    },
+    "description": {
+      "en": "You are a paranoid war hero. You can go on alert up to 3 times — when on alert, you kill anyone who visits you that night, friend or foe.",
+      "ar": "أنت بطل حرب مصاب بجنون الارتياب. يمكنك التأهب حتى 3 مرات — عندما تكون متأهباً، تقتل أي شخص يزورك في تلك الليلة، صديقاً أو عدواً.",
+      "fr": "Vous êtes un héros de guerre paranoïaque. Vous pouvez vous mettre en alerte jusqu'à 3 fois — en alerte, vous tuez quiconque vous visite cette nuit, ami ou ennemi."
+    },
+    "type": "active",
+    "faction": {
+      "id": "civilian",
+      "name": {
+        "en": "Town",
+        "ar": "المدينة",
+        "fr": "Ville"
+      }
+    },
+    "rarity": {
+      "id": "epic",
+      "name": {
+        "en": "Epic",
+        "ar": "ملحمي",
+        "fr": "Épique"
+      }
+    },
+    "function": {
+      "trigger": "action",
+      "effect": {
+        "en": "Go on alert — kill ALL players who visit you tonight. Limited to 3 uses total.",
+        "ar": "تأهب — اقتل جميع اللاعبين الذين يزورونك الليلة. محدود بـ3 استخدامات.",
+        "fr": "Mettez-vous en alerte — tuez TOUS les joueurs qui vous visitent cette nuit. Limité à 3 utilisations."
+      },
+      "cooldown": 99
+    },
+    "icon": "fa-shield-halved",
+    "color": {
+      "text": "#84CC16",
+      "background": "#1A2E05"
+    }
+  },
+  {
+    "id": "mafia_014",
+    "name": {
+      "en": "Spy",
+      "ar": "الجاسوس",
+      "fr": "Espion"
+    },
+    "description": {
+      "en": "You have infiltrated the Mafia's communications. Each night, you can see who the Mafia targeted and overhear fragments of their plan.",
+      "ar": "لقد اخترقت اتصالات المافيا. كل ليلة، يمكنك رؤية من استهدفته المافيا وسماع أجزاء من خطتهم.",
+      "fr": "Vous avez infiltré les communications de la Mafia. Chaque nuit, vous pouvez voir qui la Mafia a ciblé et entendre des fragments de leur plan."
+    },
+    "type": "passive",
+    "faction": {
+      "id": "civilian",
+      "name": {
+        "en": "Town",
+        "ar": "المدينة",
+        "fr": "Ville"
+      }
+    },
+    "rarity": {
+      "id": "rare",
+      "name": {
+        "en": "Rare",
+        "ar": "نادر",
+        "fr": "Rare"
+      }
+    },
+    "function": {
+      "trigger": "results",
+      "effect": {
+        "en": "Automatically see who Mafia targeted each round (but not the killer's identity).",
+        "ar": "شاهد تلقائياً من استهدفته المافيا كل جولة (لكن ليس هوية القاتل).",
+        "fr": "Voyez automatiquement qui la Mafia a ciblé chaque tour (mais pas l'identité du tueur)."
+      },
+      "cooldown": 0
+    },
+    "icon": "fa-satellite-dish",
+    "color": {
+      "text": "#22D3EE",
+      "background": "#0B1220"
+    }
+  },
+  {
+    "id": "mafia_015",
+    "name": {
+      "en": "Serial Killer",
+      "ar": "القاتل المتسلسل",
+      "fr": "Tueur en Série"
+    },
+    "description": {
+      "en": "You are a psychotic murderer working alone. Each night, you can kill one player. You win by being the last one standing — eliminate both Town and Mafia.",
+      "ar": "أنت قاتل مختل يعمل بمفرده. كل ليلة، يمكنك قتل لاعب واحد. تفوز بأن تكون آخر الباقين — قم بالقضاء على كل من المدينة والمافيا.",
+      "fr": "Vous êtes un meurtrier psychotique travaillant seul. Chaque nuit, vous pouvez tuer un joueur. Vous gagnez en étant le dernier debout — éliminez la Ville et la Mafia."
+    },
+    "type": "active",
+    "faction": {
+      "id": "neutral",
+      "name": {
+        "en": "Neutral",
+        "ar": "محايد",
+        "fr": "Neutre"
+      }
+    },
+    "rarity": {
+      "id": "legendary",
+      "name": {
+        "en": "Legendary",
+        "ar": "أسطوري",
+        "fr": "Légendaire"
+      }
+    },
+    "function": {
+      "trigger": "action",
+      "effect": {
+        "en": "Kill one player independently. Win condition: be the last player alive (or last 2 with another neutral).",
+        "ar": "اقتل لاعباً واحداً بشكل مستقل. شرط الفوز: كن آخر لاعب حي (أو آخر 2 مع محايد آخر).",
+        "fr": "Tuez un joueur indépendamment. Condition de victoire: être le dernier joueur vivant (ou les 2 derniers avec un autre neutre)."
+      },
+      "cooldown": 1
+    },
+    "icon": "fa-skull-crossbones",
+    "color": {
+      "text": "#9333EA",
+      "background": "#1B1024"
+    }
+  }
+]
+
+
+
+
